@@ -1,0 +1,55 @@
+node_modules/
+__pycache__/
+*.py[cod]
+
+# Local RAW samples and browser exports
+*.arw
+*.ARW
+*.cr2
+*.CR2
+*.cr3
+*.CR3
+*.nef
+*.NEF
+*.raf
+*.RAF
+*.rw2
+*.RW2
+*.orf
+*.ORF
+*.dng
+*.DNG
+*.raw
+*.RAW
+*_preview.png
+*_preview.webp
+*_compare.png
+*_compare.webp
+
+# Local build artifacts
+extract_cfa
+
+# Generated RAW conversions and extracted channels
+*.arw.tiff
+*.arw.ppm
+*_R.pgm
+*_G1.pgm
+*_G2.pgm
+*_B.pgm
+channel_*.pgm
+red_channel.pgm
+output_*.pgm
+
+# Generated previews and analysis images
+*_matched.png
+*_exposed.png
+*_norm.png
+*_bw_preview.png
+*_color_preview.png
+bw_preview.png
+bw_*.png
+red_channel_preview*.png
+
+# Generated metadata
+metadata.json
+*_metadata.json

@@ -1,0 +1,31 @@
+{
+  "name": "rawprism",
+  "version": "1.0.0",
+  "description": "Browser-based RAW viewer and CFA channel extraction tool for comparing sensor data.",
+  "type": "module",
+  "main": "lib/index.js",
+  "directories": {
+    "lib": "lib",
+    "test": "tests"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Rkm1999/RawPrism.git"
+  },
+  "scripts": {
+    "test": "node tests/run-tests.mjs"
+  },
+  "keywords": [
+    "raw",
+    "cfa",
+    "bayer",
+    "photography",
+    "libraw"
+  ],
+  "author": "Rkm1999",
+  "license": "MIT",
+  "bugs": {
+    "url": "https://github.com/Rkm1999/RawPrism/issues"
+  },
+  "homepage": "https://github.com/Rkm1999/RawPrism#readme"
+}

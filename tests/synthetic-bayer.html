@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>CFA Extraction — Synthetic Bayer Tests</title>
+<style>
+  body { font-family: monospace; background: #111; color: #eee; padding: 20px; }
+  .pass { color: #4ade80; }
+  .fail { color: #e94560; }
+  .test { margin: 8px 0; padding: 8px; border-left: 3px solid #333; }
+  .test.fail { border-left-color: #e94560; }
+  .test.pass { border-left-color: #4ade80; }
+  h2 { margin-top: 20px; }
+  #results { margin-top: 16px; }
+</style>
+</head>
+<body>
+<h1>CFA Extraction — Synthetic Tests</h1>
+<p>These tests create known 4×4 and 8×8 Bayer mosaics and verify extraction matches.</p>
+
+<h2>Tests</h2>
+<div id="results"></div>
+
+<script src="../lib/cfa.js"></script>
+<script src="../lib/export.js"></script>
+<script>
+(async function() {
+  const results = [];
+
+  function assert(condition, msg) {
+    const passed = condition;
+    results.push({ pass: passed, msg });
+  }
+
+  // ─── Test 1: Simple 4×4 RGGB mosaic, extract R ───
+  // RGGB pattern:
+  //   R G | R G
+  //   G B | G B
+  //   R G | R G
+  //   G B | G B
+  // R pixels at: (0,0), (2,0), (0,2), (2,2) → values 1, 5, 9, 13
+  {
+    const raw = new Uint16Array([
+      1,  2,  3,  4,
+      5,  6,  7,  8,
+      9,  10, 11, 12,
+      13, 14, 15, 16,
+    ]);
+    const meta = {
+      rawWidth: 4, rawHeight: 4,
+      width: 4, height: 4,
+      topMargin: 0, leftMargin: 0,
+      cfaPattern: 'RGGB',
+      filters: 1,
+      black: 0,
+    };
+    const result = CFAExtract.extractChannel(raw, meta, 'R', false, 0);
+    assert(result.width === 2 && result.height === 2, 'R extraction: correct dimensions');
+    assert(result.data[0] === 1, 'R[0] = 1');
+    assert(result.data[1] === 3, 'R[1] = 3');
+    assert(result.data[2] === 9, 'R[2] = 9');
+    assert(result.data[3] === 11, 'R[3] = 11');
+  }
+
+  // ─── Test 2: Extract B from 4×4 RGGB ───
+  {
+    const raw = new Uint16Array([
+      1,  2,  3,  4,
+      5,  6,  7,  8,
+      9,  10, 11, 12,
+      13, 14, 15, 16,
+    ]);
+    const meta = {
+      rawWidth: 4, rawHeight: 4,
+      width: 4, height: 4,
+      topMargin: 0, leftMargin: 0,
+      cfaPattern: 'RGGB',
+      filters: 1,
+      black: 0,
+    };
+    const result = CFAExtract.extractChannel(raw, meta, 'B', false, 0);
+    assert(result.width === 2 && result.height === 2, 'B extraction: correct dimensions');
+    assert(result.data[0] === 6, 'B[0] = 6');
+    assert(result.data[1] === 8, 'B[1] = 8');
+    assert(result.data[2] === 14, 'B[2] = 14');
+    assert(result.data[3] === 16, 'B[3] = 16');
+  }
+
+  // ─── Test 3: Black level subtraction ───
+  {
+    const raw = new Uint16Array([
+      512, 513, 514, 515,
+      516, 517, 518, 519,
+      520, 521, 522, 523,
+      524, 525, 526, 527,
+    ]);
+    const meta = {
+      rawWidth: 4, rawHeight: 4,
+      width: 4, height: 4,
+      topMargin: 0, leftMargin: 0,
+      cfaPattern: 'RGGB',
+      filters: 1,
+      black: 256,
+    };
+    const result = CFAExtract.extractChannel(raw, meta, 'R', true, 256);
+    assert(result.data[0] === 256, 'R black-subtracted: 512-256=256');
+    assert(result.data[3] === 266, 'R[3] black-subtracted: 522-256=266');
+  }
+
+  // ─── Test 4: BGGR pattern ───
+  {
+    const raw = new Uint16Array([
+      1,  2,  3,  4,
+      5,  6,  7,  8,
+      9,  10, 11, 12,
+      13, 14, 15, 16,
+    ]);
+    const meta = {
+      rawWidth: 4, rawHeight: 4,
+      width: 4, height: 4,
+      topMargin: 0, leftMargin: 0,
+      cfaPattern: 'BGGR',
+      filters: 4,
+      black: 0,
+    };
+    const result = CFAExtract.extractChannel(raw, meta, 'B', false, 0);
+    assert(result.data[0] === 1, 'BGGR B[0] = 1');
+    assert(result.data[1] === 3, 'BGGR B[1] = 3');
+    assert(result.data[2] === 9, 'BGGR B[2] = 9');
+    assert(result.data[3] === 11, 'BGGR B[3] = 11');
+  }
+
+  // ─── Test 5: Margins ───
+  {
+    const raw = new Uint16Array([
+      0,  0,  0,  0,  0,  0,
+      0,  1,  2,  3,  4,  0,
+      0,  5,  6,  7,  8,  0,
+      0,  0,  0,  0,  0,  0,
+    ]);
+    const meta = {
+      rawWidth: 6, rawHeight: 4,
+      width: 4, height: 2,
+      topMargin: 1, leftMargin: 1,
+      cfaPattern: 'RGGB',
+      filters: 1,
+      black: 0,
+    };
+    const result = CFAExtract.extractChannel(raw, meta, 'R', false, 0);
+    // Visible area: rows 1-2, cols 1-4
+    // RGGB in visible area:
+    //   R(1) G(2) | R(3) G(?)
+    //   G(5) B(6) | G(7) B(?)
+    // R at (0,0) and (2,0) in visible → raw coords (1,1) and (3,1)
+    assert(result.data[0] === 1, 'Margin R[0] = 1');
+    assert(result.data[1] === 3, 'Margin R[1] = 3');
+  }
+
+  // ─── Test 6: 8×8 mosaic ───
+  {
+    const raw = new Uint16Array(64);
+    for (let i = 0; i < 64; i++) raw[i] = i + 1;
+    const meta = {
+      rawWidth: 8, rawHeight: 8,
+      width: 8, height: 8,
+      topMargin: 0, leftMargin: 0,
+      cfaPattern: 'RGGB',
+      filters: 1,
+      black: 0,
+    };
+    const result = CFAExtract.extractChannel(raw, meta, 'R', false, 0);
+    assert(result.width === 4 && result.height === 4, '8×8 R: 4×4 output');
+    // R pixels in 8×8 RGGB: (0,0),(2,0),(4,0),(6,0),(0,2),(2,2),(4,2),(6,2),(0,4),(2,4),(4,4),(6,4),(0,6),(2,6),(4,6),(6,6)
+    const expected = [1, 3, 5, 7, 17, 19, 21, 23, 33, 35, 37, 39, 49, 51, 53, 55];
+    for (let i = 0; i < 16; i++) {
+      assert(result.data[i] === expected[i], `8×8 R[${i}] = ${expected[i]}`);
+    }
+  }
+
+  // ─── Test 7: Odd dimensions ───
+  {
+    const raw = new Uint16Array([
+      1,  2,  3,
+      4,  5,  6,
+      7,  8,  9,
+    ]);
+    const meta = {
+      rawWidth: 3, rawHeight: 3,
+      width: 3, height: 3,
+      topMargin: 0, leftMargin: 0,
+      cfaPattern: 'RGGB',
+      filters: 1,
+      black: 0,
+    };
+    const result = CFAExtract.extractChannel(raw, meta, 'R', false, 0);
+    // RGGB in 3×3:
+    //   R G R
+    //   G B G
+    //   R G R
+    // R at (0,0),(2,0),(0,2),(2,2) → 4 pixels
+    assert(result.width === 2 && result.height === 2, 'Odd dims R: 2×2');
+    assert(result.data[0] === 1, 'Odd R[0] = 1');
+    assert(result.data[1] === 3, 'Odd R[1] = 3');
+    assert(result.data[2] === 7, 'Odd R[2] = 7');
+    assert(result.data[3] === 9, 'Odd R[3] = 9');
+  }
+
+  // ─── Test 8: TIFF export round-trip (minimal) ───
+  {
+    const data = new Uint16Array([256, 512, 768, 1024]);
+    const blob = CFAExport.writeTIFF(data, 2, 2);
+    assert(blob.type === 'image/tiff', 'TIFF blob type is image/tiff');
+    assert(blob.size > 0, 'TIFF blob has content');
+    const view = new DataView(await blob.arrayBuffer());
+    assert(view.getUint16(0, true) === 0x4949, 'TIFF byte order is little-endian');
+    assert(view.getUint16(2, true) === 42, 'TIFF magic is valid');
+    assert(view.getUint32(4, true) === 8, 'TIFF IFD offset is valid');
+  }
+
+  // ─── Test 9: PGM export round-trip ───
+  {
+    const data = new Uint16Array([100, 200, 300, 400]);
+    const blob = CFAExport.writePGM(data, 2, 2);
+    assert(blob.type === 'application/octet-stream', 'PGM blob type');
+    assert(blob.size > 0, 'PGM blob has content');
+  }
+
+  // ─── Test 10: Metadata JSON structure ───
+  {
+    const meta = {
+      _sourceFile: 'test.CR3',
+      make: 'Canon',
+      camera: 'EOS R5',
+      cfaPattern: 'RGGB',
+      rawWidth: 8192,
+      rawHeight: 5464,
+      width: 8192,
+      height: 5464,
+      black: 512,
+      maximum: 16383,
+      shutter: '1/125',
+      iso: '400',
+    };
+    const blob = CFAExport.writeMetadataJSON(meta, 'R', { subtractBlack: true });
+    const text = await blob.text();
+    assert(text.includes('"channel": "R"'), 'metadata has channel');
+    assert(text.includes('"blackLevelApplied": true'), 'metadata has blackLevelApplied');
+  }
+
+  // ─── Results ───
+  const resultsDiv = document.getElementById('results');
+  const passCount = results.filter(r => r.pass).length;
+  const failCount = results.length - passCount;
+
+  resultsDiv.innerHTML = `
+    <p><strong>Total: ${results.length} | Passed: ${passCount} | Failed: ${failCount}</strong></p>
+    ${results.map(r =>
+      `<div class="test ${r.pass ? 'pass' : 'fail'}">${r.pass ? '✓' : '✗'} ${r.msg}</div>`
+    ).join('')}
+  `;
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,3959 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RawPrism</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { min-height: 100%; }
+    body { font-family: system-ui, sans-serif; background: #101114; color: #e7eaee; overflow: hidden; }
+    .app-shell { display: grid; grid-template-columns: minmax(0, 1fr) 320px; height: 100vh; }
+    .sidebar { grid-column: 2; grid-row: 1; background: #1b1d22; border-left: 1px solid #30343d; overflow-y: auto; padding: 16px; }
+    .brand { color: #f2f5f7; font-size: 1.05rem; font-weight: 700; letter-spacing: 0; margin-bottom: 18px; }
+    .side-section { border-top: 1px solid #30343d; padding: 14px 0; }
+    .side-section:first-of-type { border-top: 0; padding-top: 0; }
+    .side-section h3 { color: #d6dbe3; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.04em; margin-bottom: 10px; text-transform: uppercase; }
+    .browser-main { grid-column: 1; grid-row: 1; min-width: 0; min-height: 0; padding: 16px; overflow: hidden; }
+    .panel { background: #20242b; border-radius: 6px; padding: 12px; margin-bottom: 12px; }
+    .controls { display: grid; gap: 10px; }
+    .exposure-control { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+    .exposure-control input[type="range"] { grid-column: 1 / -1; width: 100%; }
+    .exposure-value { font-family: monospace; color: #35c2f0; }
+    button { width: 100%; background: #252b34; color: #e7eaee; border: 1px solid #4a5361; padding: 8px 10px; border-radius: 4px; cursor: pointer; text-align: center; }
+    button:hover { background: #313944; border-color: #35c2f0; }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    input[type="file"] { width: 100%; background: #252b34; color: #e7eaee; border: 1px solid #4a5361; padding: 6px 8px; border-radius: 4px; }
+    .input-hidden { display: none; }
+    label { display: flex; align-items: center; gap: 6px; }
+    .picker-label { flex-direction: column; align-items: flex-start; gap: 5px; color: #a9b0bc; font-size: 0.8rem; margin-bottom: 10px; }
+    .picker-label input { font-size: 0.82rem; }
+    .open-picker { position: relative; margin-bottom: 10px; }
+    .open-menu { position: absolute; inset: calc(100% + 6px) 0 auto 0; z-index: 5; background: #252b34; border: 1px solid #4a5361; border-radius: 4px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35); overflow: hidden; }
+    .open-menu[hidden] { display: none; }
+    .open-menu button { border: 0; border-radius: 0; text-align: left; }
+    .open-menu button + button { border-top: 1px solid #3a414c; }
+    canvas { max-width: 100%; height: auto; border: 1px solid #333; border-radius: 4px; background: #000; }
+    #metadata {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      width: min(360px, calc(100% - 24px));
+      max-height: calc(100% - 24px);
+      overflow: auto;
+      font-family: monospace;
+      font-size: 0.75rem;
+      line-height: 1.45;
+      white-space: pre-wrap;
+      background: rgba(12, 14, 18, 0.82);
+      border: 1px solid rgba(180, 190, 205, 0.28);
+      padding: 10px;
+      border-radius: 4px;
+      color: #e4e9f1;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(8px);
+      z-index: 3;
+    }
+    #metadata[hidden] { display: none; }
+    .histogram-overlay {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      width: 270px;
+      padding: 10px;
+      background: rgba(12, 14, 18, 0.82);
+      border: 1px solid rgba(180, 190, 205, 0.28);
+      border-radius: 4px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(8px);
+      z-index: 3;
+    }
+    .histogram-overlay[hidden] { display: none; }
+    .histogram-title { color: #e4e9f1; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.04em; margin-bottom: 7px; text-transform: uppercase; }
+    #histogramCanvas { width: 250px; height: 130px; max-width: 100%; display: block; border: 0; border-radius: 2px; background: #07090d; }
+    .preview-overlay-controls {
+      position: absolute;
+      right: 12px;
+      bottom: 12px;
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      padding: 7px 9px;
+      background: rgba(12, 14, 18, 0.82);
+      border: 1px solid rgba(180, 190, 205, 0.28);
+      border-radius: 4px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.35);
+      backdrop-filter: blur(8px);
+      color: #dce3ec;
+      font-size: 0.78rem;
+      z-index: 4;
+    }
+    .preview-overlay-controls label { white-space: nowrap; }
+    .status { padding: 8px; border-radius: 4px; margin-top: 10px; font-size: 0.82rem; }
+    .status.error { background: #3a2023; color: #ff8a8a; }
+    .status.success { background: #1e3328; color: #9be5b7; }
+    .status.info { background: #202a38; color: #9cb6d8; }
+    .row { display: flex; gap: 16px; flex-wrap: wrap; }
+    .col { flex: 1; min-width: 300px; }
+    .download-btn { margin-top: 8px; }
+    .preview-label { font-size: 0.78rem; color: #9aa3b0; margin-top: 4px; }
+    .warning { background: #3b2f18; color: #ffd47a; padding: 8px; border-radius: 4px; margin-top: 8px; font-size: 0.82rem; }
+
+    .folder-browser { height: 100%; min-height: 0; display: flex; flex-direction: column; gap: 10px; }
+    .browser-toolbar { display: flex; justify-content: space-between; align-items: center; min-height: 28px; }
+    .folder-summary { color: #aeb6c2; font-size: 0.86rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .compare-control { display: grid; gap: 8px; margin-top: 10px; color: #dce3ec; font-size: 0.82rem; }
+    .compare-mode-list, .export-mode-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .compare-mode-list label, .export-mode-list label { position: relative; justify-content: center; min-width: 0; min-height: 31px; padding: 6px 7px; border: 1px solid #3a414c; border-radius: 4px; background: #20242b; color: #c8d0dc; font-size: 0.76rem; cursor: pointer; user-select: none; }
+    .compare-mode-list input, .export-mode-list input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+    .compare-mode-list label.selected, .export-mode-list label.selected { border-color: #35c2f0; background: #18303a; color: #f2f8fb; box-shadow: 0 0 0 1px rgba(53, 194, 240, 0.75) inset; }
+    .compare-mode-list label.disabled, .export-mode-list label.disabled { opacity: 0.45; cursor: not-allowed; }
+    .compare-mode-list label:has(input:focus-visible), .export-mode-list label:has(input:focus-visible) { outline: 2px solid #35c2f0; outline-offset: 2px; }
+    .zoom-controls { display: grid; grid-template-columns: 44px 1fr 44px; gap: 6px; margin-top: 8px; }
+    .zoom-controls button { min-width: 0; padding: 7px 6px; }
+    .folder-workspace { flex: 1; min-height: 0; display: grid; grid-template-rows: minmax(0, 1fr) 128px; gap: 10px; }
+    .folder-main-preview { border: 1px solid #30343d; border-radius: 6px; background: #050607; min-height: 0; padding: 10px; display: flex; flex-direction: column; }
+    .full-preview-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 8px; min-height: 24px; }
+    .full-preview-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f2f5f8; font-weight: 600; }
+    .main-preview-frame { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; background: #030405; border-radius: 4px; overflow: hidden; touch-action: none; }
+    .main-preview-frame.has-image { cursor: grab; }
+    .main-preview-frame.is-panning { cursor: grabbing; }
+    #fullResolutionCanvas { max-width: none; max-height: none; width: auto; height: auto; object-fit: contain; display: block; border: 0; border-radius: 0; user-select: none; -webkit-user-drag: none; transform-origin: center center; will-change: transform, width, height; }
+    #fullResolutionCanvas[hidden] { display: none; }
+    .compare-grid { position: absolute; inset: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px; padding: 8px; background: #030405; z-index: 1; }
+    .compare-grid[hidden] { display: none; }
+    .compare-pane { position: relative; min-width: 0; min-height: 0; display: grid; place-items: center; overflow: hidden; border: 1px solid #242a33; border-radius: 4px; background: #000; }
+    .compare-pane canvas { max-width: none; max-height: none; width: auto; height: auto; display: block; border: 0; border-radius: 0; user-select: none; -webkit-user-drag: none; transform-origin: center center; will-change: transform, width, height; }
+    .compare-pane-title { position: absolute; top: 8px; left: 8px; z-index: 2; padding: 4px 6px; border: 1px solid rgba(180, 190, 205, 0.28); border-radius: 4px; background: rgba(12, 14, 18, 0.82); color: #e4e9f1; font-size: 0.72rem; font-weight: 700; }
+    .compare-pane-status { position: absolute; right: 8px; bottom: 8px; z-index: 2; max-width: calc(100% - 16px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 3px 5px; border-radius: 4px; background: rgba(12, 14, 18, 0.72); color: #9fb0c8; font-size: 0.68rem; }
+    .viewer-empty { color: #7889a3; font-size: 0.9em; text-align: center; padding: 32px; }
+    .file-list { border: 1px solid #30343d; border-radius: 6px; overflow-x: auto; overflow-y: hidden; background: #15171c; display: flex; gap: 8px; padding: 10px; scroll-snap-type: x proximity; }
+    .file-row { flex: 0 0 136px; display: flex; flex-direction: column; gap: 7px; padding: 7px; border: 1px solid #30343d; border-radius: 5px; cursor: pointer; scroll-snap-align: start; background: #20242b; }
+    .file-row:hover { background: #272d36; border-color: #596372; }
+    .file-row.selected { background: #18303a; border-color: #35c2f0; box-shadow: 0 0 0 1px #35c2f0 inset; }
+    .thumb-wrap { position: relative; width: 120px; height: 80px; border: 1px solid #3a404a; border-radius: 4px; background: #050607; overflow: hidden; }
+    .thumb-wrap canvas { width: 120px; height: 80px; max-width: none; border: 0; border-radius: 0; display: block; }
+    .thumb-state { position: absolute; inset: 0; display: grid; place-items: center; color: #7f90aa; font-size: 0.72em; text-align: center; padding: 6px; background: rgba(5, 7, 13, 0.72); }
+    .thumb-state.ready { display: none; }
+    .file-info { min-width: 0; }
+    .file-name { color: #f2f5f8; font-size: 0.78em; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .file-path { display: none; }
+    .file-details { display: flex; gap: 8px; color: #95a7bd; font-size: 0.7em; margin-top: 3px; flex-wrap: wrap; }
+    .sidebar-actions { display: grid; gap: 8px; }
+    .export-format-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+    @media (max-width: 1120px) {
+      .histogram-overlay { top: auto; bottom: 54px; }
+    }
+    @media (max-width: 820px) {
+      body { overflow: auto; }
+      .app-shell { grid-template-columns: 1fr; height: auto; min-height: 100vh; }
+      .sidebar { grid-column: 1; grid-row: 2; border-left: 0; border-top: 1px solid #30343d; }
+      .browser-main { order: 1; height: 70vh; padding: 10px; }
+      .folder-workspace { grid-template-rows: minmax(0, 1fr) 116px; }
+      .viewer-empty { padding: 18px; }
+      .histogram-overlay { width: 220px; }
+      #histogramCanvas { width: 200px; height: 108px; }
+      .preview-overlay-controls { right: 8px; bottom: 8px; gap: 8px; padding: 6px 8px; font-size: 0.74rem; }
+      .file-row { flex-basis: 112px; min-height: 98px; }
+      .thumb-wrap, .thumb-wrap canvas { width: 96px; height: 64px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="brand">RawPrism</div>
+
+      <section class="side-section">
+        <h3>Library</h3>
+        <div class="open-picker">
+          <button id="openLibrary" type="button">Open...</button>
+          <div id="openMenu" class="open-menu" hidden>
+            <button id="openFolder" type="button">Open Folder</button>
+            <button id="openRawFile" type="button">Open RAW File</button>
+          </div>
+          <input id="folderInput" class="input-hidden" type="file" webkitdirectory directory multiple accept=".cr2,.cr3,.nef,.arw,.raf,.rw2,.orf,.dng,.raw">
+          <input id="rawFile" class="input-hidden" type="file" accept=".cr2,.cr3,.nef,.arw,.raf,.rw2,.orf,.dng,.raw">
+        </div>
+        <button id="clearFolder" type="button" disabled>Clear Folder</button>
+      </section>
+
+      <section class="side-section">
+        <h3>Preview</h3>
+        <select id="previewMode" class="input-hidden" aria-hidden="true" tabindex="-1">
+          <option value="Color">Color</option>
+          <option value="BW">B&W</option>
+          <option value="R">R CFA</option>
+          <option value="G1">G CFA</option>
+          <option value="B">B CFA</option>
+        </select>
+        <button id="showFullResolution" type="button" disabled>Full Resolution Fit</button>
+        <div class="zoom-controls" aria-label="Zoom controls">
+          <button id="zoomOut" type="button" disabled title="Zoom out">-</button>
+          <button id="zoomReset" type="button" disabled title="Reset zoom">100%</button>
+          <button id="zoomIn" type="button" disabled title="Zoom in">+</button>
+        </div>
+        <div class="compare-control">
+          <label><input type="checkbox" id="compareToggle"> Compare</label>
+          <div class="compare-mode-list" aria-label="Compare modes">
+            <label><input type="checkbox" name="compareMode" value="Color" checked> Color</label>
+            <label><input type="checkbox" name="compareMode" value="R" checked> R</label>
+            <label><input type="checkbox" name="compareMode" value="G1" checked> G</label>
+            <label><input type="checkbox" name="compareMode" value="B" checked> B</label>
+            <label><input type="checkbox" name="compareMode" value="BW"> B&W</label>
+          </div>
+        </div>
+      </section>
+
+      <section class="side-section">
+        <h3>Processing</h3>
+        <div class="controls">
+          <label class="exposure-control">
+            <span>Exposure</span>
+            <span id="globalExposureValue" class="exposure-value">0.0 EV</span>
+            <input id="globalExposure" type="range" min="-4" max="4" step="0.1" value="0">
+          </label>
+          <button id="resetExposure" type="button">Reset Exposure</button>
+        </div>
+        <div id="status"></div>
+      </section>
+
+      <section class="side-section">
+        <h3>Export</h3>
+        <div class="export-mode-list" aria-label="Export modes">
+          <label><input type="checkbox" name="exportMode" value="Color" checked> Color</label>
+          <label><input type="checkbox" name="exportMode" value="R"> R</label>
+          <label><input type="checkbox" name="exportMode" value="G1"> G</label>
+          <label><input type="checkbox" name="exportMode" value="B"> B</label>
+          <label><input type="checkbox" name="exportMode" value="BW"> B&W</label>
+        </div>
+        <div class="sidebar-actions">
+          <div class="export-format-actions">
+            <button id="downloadPreview" class="download-btn" disabled>Download PNG</button>
+            <button id="downloadWebp" class="download-btn" disabled>Download WebP</button>
+          </div>
+          <button id="downloadTiff" class="download-btn" disabled>Download Selected TIFF</button>
+          <div class="export-format-actions">
+            <button id="downloadComparePng" class="download-btn" disabled>Compare PNG</button>
+            <button id="downloadCompareWebp" class="download-btn" disabled>Compare WebP</button>
+          </div>
+        </div>
+      </section>
+
+      <div id="warningPanel" style="display:none;">
+        <div class="warning" id="warningText"></div>
+      </div>
+    </aside>
+
+    <main class="browser-main">
+      <div id="folderPanel" class="folder-browser">
+        <div class="browser-toolbar">
+          <div id="folderSummary" class="folder-summary">Open a folder to browse RAW images.</div>
+        </div>
+        <div class="folder-workspace">
+          <div id="fullPreviewShell" class="folder-main-preview">
+            <div class="full-preview-head">
+              <div id="fullPreviewTitle" class="full-preview-title">No image selected</div>
+              <div id="fullResolutionStatus" class="preview-label"></div>
+            </div>
+        <div class="main-preview-frame">
+          <div id="viewerEmpty" class="viewer-empty">Select a folder, then choose an image from the filmstrip.</div>
+          <canvas id="fullResolutionCanvas" width="1200" height="800" hidden></canvas>
+          <div id="compareGrid" class="compare-grid" hidden></div>
+          <pre id="metadata" hidden>Load a RAW file to see metadata.</pre>
+          <div id="histogramPanel" class="histogram-overlay" hidden>
+            <div class="histogram-title">Histogram</div>
+            <canvas id="histogramCanvas" width="250" height="130"></canvas>
+          </div>
+          <div class="preview-overlay-controls" aria-label="Preview overlays">
+            <label><input type="checkbox" id="metadataOverlay"> Metadata</label>
+            <label><input type="checkbox" id="histogramOverlay"> Histogram</label>
+          </div>
+        </div>
+      </div>
+          <div id="fileList" class="file-list" aria-label="Folder image filmstrip"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module">
+    import LibRaw from './lib/index.js?rev=7';
+    import LibRawModule from './lib/libraw.js?rev=7';
+
+    const libraw = new LibRaw();
+    let directLibRawModulePromise = null;
+    // Debug hook for browser verification.
+    window.__cfaDebug = { libraw };
+    let selectedFile = null;
+    let rawBuffer = null;
+    let rawMetadata = null;
+    let overlayExif = {};
+    let results = {};       // { previewMode: { data, width, height, channelLabel, ... } }
+    let demosaicRGB = null;
+    let demosaicW = 0, demosaicH = 0;
+    let normalizedColorRGB = null;
+    let cfaPatternName = null;
+    let detectedInfo = null;
+    let folderEntries = [];
+    let selectedEntryId = null;
+    let thumbnailObserver = null;
+    let thumbnailQueue = [];
+    let thumbnailWorkers = [];
+    let thumbnailWorkerRunning = [];
+    let activeThumbnailTasks = new Map();
+    let thumbnailViewportFrame = 0;
+    let renderCacheStore = new Map();
+
+    const fileInput = document.getElementById('rawFile');
+    const folderInput = document.getElementById('folderInput');
+    const openLibrary = document.getElementById('openLibrary');
+    const openMenu = document.getElementById('openMenu');
+    const openFolder = document.getElementById('openFolder');
+    const openRawFile = document.getElementById('openRawFile');
+    const metadataEl = document.getElementById('metadata');
+    const metadataOverlay = document.getElementById('metadataOverlay');
+    const histogramOverlay = document.getElementById('histogramOverlay');
+    const histogramPanel = document.getElementById('histogramPanel');
+    const histogramCanvas = document.getElementById('histogramCanvas');
+    const statusEl = document.getElementById('status');
+    const downloadTiff = document.getElementById('downloadTiff');
+    const downloadPreview = document.getElementById('downloadPreview');
+    const downloadWebp = document.getElementById('downloadWebp');
+    const downloadComparePng = document.getElementById('downloadComparePng');
+    const downloadCompareWebp = document.getElementById('downloadCompareWebp');
+    const globalExposure = document.getElementById('globalExposure');
+    const globalExposureValue = document.getElementById('globalExposureValue');
+    const resetExposure = document.getElementById('resetExposure');
+    const warningPanel = document.getElementById('warningPanel');
+    const warningText = document.getElementById('warningText');
+    const folderSummary = document.getElementById('folderSummary');
+    const fileList = document.getElementById('fileList');
+    const clearFolder = document.getElementById('clearFolder');
+    const showFullResolution = document.getElementById('showFullResolution');
+    const zoomOut = document.getElementById('zoomOut');
+    const zoomReset = document.getElementById('zoomReset');
+    const zoomIn = document.getElementById('zoomIn');
+    const previewMode = document.getElementById('previewMode');
+    const compareToggle = document.getElementById('compareToggle');
+    const compareModeInputs = Array.from(document.querySelectorAll('input[name="compareMode"]'));
+    const exportModeInputs = Array.from(document.querySelectorAll('input[name="exportMode"]'));
+    const fullPreviewTitle = document.getElementById('fullPreviewTitle');
+    const fullResolutionStatus = document.getElementById('fullResolutionStatus');
+    const fullResolutionCanvas = document.getElementById('fullResolutionCanvas');
+    const mainPreviewFrame = fullResolutionCanvas.parentElement;
+    const compareGrid = document.getElementById('compareGrid');
+    const viewerEmpty = document.getElementById('viewerEmpty');
+
+    const RAW_EXTENSIONS = new Set(['.cr2', '.cr3', '.nef', '.arw', '.raf', '.rw2', '.orf', '.dng', '.raw']);
+    const BROWSER_IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.tif', '.tiff']);
+    const SUPPORTED_IMAGE_EXTENSIONS = RAW_EXTENSIONS;
+    const CFA_PREVIEW_CHANNELS = new Set(['R', 'G1', 'B']);
+    const SUBTRACT_BLACK_LEVEL = true;
+    const PREVIEW_MODE_LABELS = {
+      Color: 'Color',
+      BW: 'B&W',
+      R: 'R CFA',
+      G1: 'G CFA',
+      B: 'B CFA',
+    };
+    const COMPARE_MODE_ORDER = ['Color', 'R', 'G1', 'B', 'BW'];
+    const THUMB_WIDTH = 120;
+    const THUMB_HEIGHT = 80;
+    const THUMBNAIL_CONCURRENCY = 2;
+    const THUMBNAIL_CANCELLED_MESSAGE = 'Thumbnail render canceled';
+    let mainPreviewRequestId = 0;
+    let mainPreviewResolution = null;
+    let mainExposureRefreshTimer = null;
+    let processingPromise = null;
+    let previewZoom = 1;
+    let previewPanX = 0;
+    let previewPanY = 0;
+    let lastSinglePreviewMode = 'Color';
+    let lastCompareModes = new Set(['Color', 'R', 'G1', 'B']);
+    let previewTransformFrame = 0;
+    let prefetchGeneration = 0;
+    const MIN_PREVIEW_ZOOM = 0.25;
+    const MAX_PREVIEW_ZOOM = 8;
+    const MAX_RENDER_CACHE_FILES = 4;
+    const PREVIEW_ZOOM_STEP = 1.25;
+    const PINCH_ZOOM_SENSITIVITY = 4.5;
+    const PINCH_WHEEL_ZOOM_SENSITIVITY = 0.006;
+    const CTRL_WHEEL_ZOOM_SENSITIVITY = 0.002;
+    const activePreviewPointers = new Map();
+    let previewDragStart = null;
+    let previewPinchStart = null;
+
+    function getDirectLibRawModule() {
+      if (!directLibRawModulePromise) {
+        directLibRawModulePromise = LibRawModule();
+      }
+      return directLibRawModulePromise;
+    }
+
+    const CHANNELS = [
+      { id: 'R',       label: 'Red',     desc: 'R CFA pixels' },
+      { id: 'G1',      label: 'Green',   desc: 'G CFA pixels' },
+      { id: 'B',       label: 'Blue',    desc: 'B CFA pixels' },
+      { id: 'BW',      label: 'B&W',     desc: 'Full res, demosaic → grayscale' },
+      { id: 'Color',   label: 'Color',   desc: 'Full res, demosaic → RGB' },
+    ];
+
+    const CFA_LABELS = {
+      1: 'RGGB', 2: 'GRBG', 3: 'GBRG', 4: 'BGGR',
+      8: 'RGGBG1G2', 16: 'GRBGR1G2', 32: 'GBRGR1G2', 64: 'BGRGR1G2'
+    };
+
+    const BAYER_PHASES = {
+      'RGGB': { R: {x:0,y:0}, G1: {x:1,y:0}, G2: {x:0,y:1}, B: {x:1,y:1} },
+      'GRBG': { G1: {x:0,y:0}, R:  {x:1,y:0}, B:  {x:0,y:1}, G2: {x:1,y:1} },
+      'GBRG': { G1: {x:0,y:0}, B:  {x:1,y:0}, R:  {x:0,y:1}, G2: {x:1,y:1} },
+      'BGGR': { B:  {x:0,y:0}, G1: {x:1,y:0}, G2: {x:0,y:1}, R:  {x:1,y:1} },
+    };
+
+    function setStatus(msg, type = 'info') {
+      const div = document.createElement('div');
+      div.className = `status ${type}`;
+      div.textContent = msg;
+      statusEl.replaceChildren(div);
+    }
+
+    function formatFileSize(bytes) {
+      if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      let size = bytes;
+      let unit = 0;
+      while (size >= 1024 && unit < units.length - 1) {
+        size /= 1024;
+        unit++;
+      }
+      return `${size >= 10 || unit === 0 ? size.toFixed(0) : size.toFixed(1)} ${units[unit]}`;
+    }
+
+    function getFileExtension(file) {
+      const name = typeof file === 'string' ? file : file?.name || '';
+      const idx = name.lastIndexOf('.');
+      return idx >= 0 ? name.slice(idx).toLowerCase() : '';
+    }
+
+    function isRawFile(file) {
+      return RAW_EXTENSIONS.has(getFileExtension(file));
+    }
+
+    function isBrowserImageFile(file) {
+      return BROWSER_IMAGE_EXTENSIONS.has(getFileExtension(file));
+    }
+
+    function isSupportedImageFile(file) {
+      return SUPPORTED_IMAGE_EXTENSIONS.has(getFileExtension(file));
+    }
+
+    function getRelativePath(file) {
+      return file?.webkitRelativePath || file?.name || '';
+    }
+
+    function getSelectedFileName() {
+      return selectedFile?.name || 'unknown';
+    }
+
+    function cleanMetadataString(value) {
+      return typeof value === 'string' ? value.replace(/\0/g, '').trim() : '';
+    }
+
+    function firstMetadataValue(...values) {
+      for (const value of values) {
+        if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value;
+        const cleaned = cleanMetadataString(value);
+        if (cleaned) return cleaned;
+      }
+      return '';
+    }
+
+    function formatNumber(value, decimals = 1) {
+      if (!Number.isFinite(value) || value <= 0) return '';
+      const rounded = value.toFixed(decimals);
+      return rounded.replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');
+    }
+
+    function formatFStop(value) {
+      const numeric = Number(value);
+      const formatted = formatNumber(numeric, numeric < 10 ? 1 : 0);
+      return formatted ? `f/${formatted}` : '';
+    }
+
+    function formatFocalLength(value) {
+      const numeric = Number(value);
+      const formatted = formatNumber(numeric, 1);
+      return formatted ? `${formatted} mm` : '';
+    }
+
+    function formatShutter(value) {
+      const numeric = Number(value);
+      if (!Number.isFinite(numeric) || numeric <= 0) return '';
+      if (numeric >= 1) return `${formatNumber(numeric, 1)} s`;
+      const denominator = Math.round(1 / numeric);
+      return denominator > 0 ? `1/${denominator} s` : '';
+    }
+
+    function readExifSummary(buffer) {
+      if (!buffer || buffer.byteLength < 16) return {};
+      const view = new DataView(buffer);
+      const byteOrder = view.getUint16(0, false);
+      const littleEndian = byteOrder === 0x4949;
+      if (!littleEndian && byteOrder !== 0x4d4d) return {};
+      if (view.getUint16(2, littleEndian) !== 42) return {};
+
+      const typeSizes = { 1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 7: 1, 9: 4, 10: 8, 12: 8 };
+      const ifd0Offset = view.getUint32(4, littleEndian);
+
+      function readAscii(offset, count) {
+        if (offset < 0 || offset + count > buffer.byteLength) return '';
+        const bytes = new Uint8Array(buffer, offset, count);
+        let out = '';
+        for (const byte of bytes) {
+          if (byte === 0) break;
+          out += String.fromCharCode(byte);
+        }
+        return cleanMetadataString(out);
+      }
+
+      function rational(offset, signed = false) {
+        if (offset < 0 || offset + 8 > buffer.byteLength) return 0;
+        const numerator = signed ? view.getInt32(offset, littleEndian) : view.getUint32(offset, littleEndian);
+        const denominator = signed ? view.getInt32(offset + 4, littleEndian) : view.getUint32(offset + 4, littleEndian);
+        return denominator ? numerator / denominator : 0;
+      }
+
+      function readEntryValue(entryOffset, type, count) {
+        const size = (typeSizes[type] || 0) * count;
+        if (!size) return null;
+        const valueOffset = size <= 4 ? entryOffset + 8 : view.getUint32(entryOffset + 8, littleEndian);
+        if (valueOffset < 0 || valueOffset + size > buffer.byteLength) return null;
+
+        if (type === 2) return readAscii(valueOffset, count);
+        if (type === 3) return count === 1
+          ? view.getUint16(valueOffset, littleEndian)
+          : Array.from({ length: count }, (_, i) => view.getUint16(valueOffset + i * 2, littleEndian));
+        if (type === 4) return count === 1
+          ? view.getUint32(valueOffset, littleEndian)
+          : Array.from({ length: count }, (_, i) => view.getUint32(valueOffset + i * 4, littleEndian));
+        if (type === 5) return count === 1
+          ? rational(valueOffset)
+          : Array.from({ length: count }, (_, i) => rational(valueOffset + i * 8));
+        if (type === 10) return count === 1
+          ? rational(valueOffset, true)
+          : Array.from({ length: count }, (_, i) => rational(valueOffset + i * 8, true));
+        if (type === 12) return count === 1
+          ? view.getFloat64(valueOffset, littleEndian)
+          : Array.from({ length: count }, (_, i) => view.getFloat64(valueOffset + i * 8, littleEndian));
+        return null;
+      }
+
+      function readIfd(offset) {
+        const values = {};
+        if (!offset || offset + 2 > buffer.byteLength) return values;
+        const count = view.getUint16(offset, littleEndian);
+        const entriesStart = offset + 2;
+        for (let i = 0; i < count; i++) {
+          const entry = entriesStart + i * 12;
+          if (entry + 12 > buffer.byteLength) break;
+          const tag = view.getUint16(entry, littleEndian);
+          const type = view.getUint16(entry + 2, littleEndian);
+          const valueCount = view.getUint32(entry + 4, littleEndian);
+          values[tag] = readEntryValue(entry, type, valueCount);
+        }
+        return values;
+      }
+
+      const ifd0 = readIfd(ifd0Offset);
+      const exif = ifd0[0x8769] ? readIfd(ifd0[0x8769]) : {};
+      const lensSpec = Array.isArray(exif[0xa432]) ? exif[0xa432].filter(Boolean) : [];
+      const lensFromSpec = lensSpec.length >= 4
+        ? `${formatFocalLength(lensSpec[0])}-${formatFocalLength(lensSpec[1])} ${formatFStop(lensSpec[2])}-${formatFStop(lensSpec[3])}`
+        : '';
+
+      return {
+        cameraMake: cleanMetadataString(ifd0[0x010f]),
+        cameraModel: cleanMetadataString(ifd0[0x0110]),
+        lensMake: cleanMetadataString(exif[0xa433]),
+        lensModel: cleanMetadataString(exif[0xa434]),
+        lensSpec: lensFromSpec,
+        fNumber: typeof exif[0x829d] === 'number' ? exif[0x829d] : 0,
+        focalLength: typeof exif[0x920a] === 'number' ? exif[0x920a] : 0,
+        iso: typeof exif[0x8827] === 'number' ? exif[0x8827] : 0,
+        exposureTime: typeof exif[0x829a] === 'number' ? exif[0x829a] : 0,
+      };
+    }
+
+    function formatMetadataOverlay(meta = rawMetadata) {
+      const cameraMake = firstMetadataValue(overlayExif.cameraMake, meta?.camera_make);
+      const cameraModel = firstMetadataValue(overlayExif.cameraModel, meta?.camera_model);
+      const camera = [cameraMake, cameraModel].filter(Boolean).join(' ') || 'Unknown';
+      const lens = firstMetadataValue(
+        overlayExif.lensModel,
+        overlayExif.lensSpec,
+        overlayExif.lensMake ? `${overlayExif.lensMake} lens` : ''
+      ) || 'Unknown';
+      const fStop = formatFStop(firstMetadataValue(overlayExif.fNumber, meta?.aperture)) || 'Unknown';
+      const focalLength = formatFocalLength(firstMetadataValue(overlayExif.focalLength, meta?.focal_len)) || 'Unknown';
+      const iso = firstMetadataValue(overlayExif.iso, meta?.iso_speed);
+      const shutter = formatShutter(firstMetadataValue(overlayExif.exposureTime, meta?.shutter));
+
+      const lines = [
+        `Camera: ${camera}`,
+        `Lens: ${lens}`,
+        `F-stop: ${fStop}`,
+        `Focal length: ${focalLength}`,
+      ];
+      if (iso) lines.push(`ISO: ${Math.round(Number(iso))}`);
+      if (shutter) lines.push(`Shutter: ${shutter}`);
+      if (meta?.width && meta?.height) lines.push(`Image: ${meta.width} x ${meta.height}`);
+      if (cfaPatternName) lines.push(`CFA: ${CFA_LABELS[cfaPatternName] || cfaPatternName}`);
+      return lines.join('\n');
+    }
+
+    function getPreviewMode() {
+      return previewMode?.value || 'Color';
+    }
+
+    function getPreviewModeLabel(mode = getPreviewMode()) {
+      return PREVIEW_MODE_LABELS[mode] || mode;
+    }
+
+    function isCfaPreviewMode(mode = getPreviewMode()) {
+      return CFA_PREVIEW_CHANNELS.has(mode);
+    }
+
+    function getCompareModeInput(mode) {
+      return compareModeInputs.find(input => input.value === mode);
+    }
+
+    function getAvailablePreviewMode(mode) {
+      const input = getCompareModeInput(mode);
+      return input && !input.disabled ? mode : 'Color';
+    }
+
+    function updateCompareModeButtonStates() {
+      for (const input of compareModeInputs) {
+        const label = input.closest('label');
+        if (!label) continue;
+        label.classList.toggle('selected', input.checked && !input.disabled);
+        label.classList.toggle('disabled', input.disabled);
+        label.setAttribute('aria-pressed', String(input.checked && !input.disabled));
+      }
+    }
+
+    function updateExportModeButtonStates() {
+      for (const input of exportModeInputs) {
+        const label = input.closest('label');
+        if (!label) continue;
+        label.classList.toggle('selected', input.checked && !input.disabled);
+        label.classList.toggle('disabled', input.disabled);
+        label.setAttribute('aria-pressed', String(input.checked && !input.disabled));
+      }
+    }
+
+    function updateExportModeOptions(file) {
+      const raw = file ? isRawFile(file) : true;
+      for (const input of exportModeInputs) {
+        input.disabled = !raw && input.value !== 'Color';
+        if (input.disabled) input.checked = false;
+      }
+      if (!exportModeInputs.some(input => input.checked && !input.disabled)) {
+        const fallback = exportModeInputs.find(input => input.value === 'Color' && !input.disabled);
+        if (fallback) fallback.checked = true;
+      }
+      updateExportModeButtonStates();
+    }
+
+    function getSelectedExportModes() {
+      return exportModeInputs
+        .filter(input => input.checked && !input.disabled)
+        .map(input => input.value)
+        .sort((a, b) => COMPARE_MODE_ORDER.indexOf(a) - COMPARE_MODE_ORDER.indexOf(b));
+    }
+
+    function setSingleModeSelection(mode = lastSinglePreviewMode) {
+      const nextMode = getAvailablePreviewMode(mode);
+      lastSinglePreviewMode = nextMode;
+      previewMode.value = nextMode;
+      for (const input of compareModeInputs) {
+        input.checked = !input.disabled && input.value === nextMode;
+      }
+      updateCompareModeButtonStates();
+    }
+
+    function rememberCompareSelection() {
+      const selected = compareModeInputs
+        .filter(input => input.checked && !input.disabled)
+        .map(input => input.value);
+      if (selected.length) {
+        lastCompareModes = new Set(selected);
+      }
+    }
+
+    function restoreCompareModeSelection() {
+      let selectedCount = 0;
+      for (const input of compareModeInputs) {
+        input.checked = !input.disabled && lastCompareModes.has(input.value);
+        if (input.checked) selectedCount++;
+      }
+      if (!selectedCount) {
+        const fallbackMode = getAvailablePreviewMode(lastSinglePreviewMode);
+        const fallbackInput = getCompareModeInput(fallbackMode);
+        if (fallbackInput && !fallbackInput.disabled) {
+          fallbackInput.checked = true;
+          selectedCount++;
+        }
+      }
+      updateCompareModeButtonStates();
+    }
+
+    function updatePreviewModeOptions(file) {
+      const raw = file ? isRawFile(file) : true;
+      for (const option of previewMode.options) {
+        option.disabled = !raw && option.value !== 'Color';
+      }
+      for (const input of compareModeInputs) {
+        input.disabled = !raw && input.value !== 'Color';
+      }
+      if (!raw && previewMode.value !== 'Color') {
+        previewMode.value = 'Color';
+      }
+      if (!raw) {
+        lastSinglePreviewMode = 'Color';
+        lastCompareModes = new Set(['Color']);
+      }
+      if (compareToggle.checked) {
+        restoreCompareModeSelection();
+      } else {
+        setSingleModeSelection(getPreviewMode());
+      }
+      updateCompareModeButtonStates();
+      updateExportModeOptions(file);
+    }
+
+    function getCompareModes() {
+      const selected = compareModeInputs
+        .filter(input => input.checked && !input.disabled)
+        .map(input => input.value)
+        .sort((a, b) => COMPARE_MODE_ORDER.indexOf(a) - COMPARE_MODE_ORDER.indexOf(b));
+      return selected.length ? selected : [getPreviewMode()];
+    }
+
+    function isCompareActive() {
+      return compareToggle.checked && selectedFile && getCompareModes().length > 0;
+    }
+
+    function resetProcessingState() {
+      results = {};
+      rawMetadata = null;
+      rawBuffer = null;
+      demosaicRGB = null;
+      demosaicW = 0;
+      demosaicH = 0;
+      normalizedColorRGB = null;
+      cfaPatternName = null;
+      detectedInfo = null;
+      warningPanel.style.display = 'none';
+      updateGlobalExportButtons();
+    }
+
+    async function loadFileForProcessing(file) {
+      selectedFile = file;
+      updatePreviewModeOptions(file);
+      resetProcessingState();
+
+      if (!isRawFile(file)) {
+        rawBuffer = null;
+        overlayExif = {};
+        metadataEl.textContent = `File: ${getRelativePath(file)}\nSize: ${formatFileSize(file.size)}\nCamera: Unknown\nLens: Unknown\nF-stop: Unknown\nFocal length: Unknown`;
+        updateMetadataOverlayVisibility();
+        updateGlobalExportButtons();
+        setStatus(`${file.name} selected for preview. RAW processing is not available for this file type.`, 'info');
+        return;
+      }
+
+      setStatus(`Loading ${file.name}...`, 'info');
+      rawBuffer = await getFileBuffer(file);
+      seedRenderCacheBuffer(file, rawBuffer);
+      overlayExif = readExifSummary(rawBuffer);
+      metadataEl.textContent = `${formatMetadataOverlay(null)}\nFile: ${getRelativePath(file)}\nSize: ${formatFileSize(file.size)}`;
+      updateMetadataOverlayVisibility();
+      updateGlobalExportButtons();
+      setStatus(`${file.name} loaded. Export will process the selected preview mode when needed.`, 'success');
+    }
+
+    function updateSelectedFolderRow() {
+      fileList.querySelectorAll('.file-row').forEach(row => {
+        row.classList.toggle('selected', row.dataset.fileId === selectedEntryId);
+      });
+      fileList.querySelector(`.file-row[data-file-id="${selectedEntryId}"]`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'nearest',
+        inline: 'center',
+      });
+    }
+
+    function updateFolderActions() {
+      const entry = folderEntries.find(item => item.id === selectedEntryId);
+      clearFolder.disabled = folderEntries.length === 0;
+      showFullResolution.disabled = !(entry || selectedFile);
+    }
+
+    function updateMetadataOverlayVisibility() {
+      metadataEl.hidden = !metadataOverlay.checked;
+    }
+
+    function getHistogramSourceCanvas() {
+      return getPrimaryPreviewSurface().canvas;
+    }
+
+    function drawHistogramOverlay() {
+      const sourceCanvas = getHistogramSourceCanvas();
+      if (!histogramOverlay.checked || !sourceCanvas || sourceCanvas.hidden || !sourceCanvas.width || !sourceCanvas.height) {
+        histogramPanel.hidden = true;
+        return;
+      }
+
+      histogramPanel.hidden = false;
+      const sampleCanvas = document.createElement('canvas');
+      const sampleScale = Math.min(1, 480 / sourceCanvas.width, 320 / sourceCanvas.height);
+      sampleCanvas.width = Math.max(1, Math.round(sourceCanvas.width * sampleScale));
+      sampleCanvas.height = Math.max(1, Math.round(sourceCanvas.height * sampleScale));
+      const sampleCtx = sampleCanvas.getContext('2d', { willReadFrequently: true });
+      sampleCtx.drawImage(sourceCanvas, 0, 0, sampleCanvas.width, sampleCanvas.height);
+      const pixels = sampleCtx.getImageData(0, 0, sampleCanvas.width, sampleCanvas.height).data;
+
+      const red = new Uint32Array(256);
+      const green = new Uint32Array(256);
+      const blue = new Uint32Array(256);
+      const luma = new Uint32Array(256);
+      for (let i = 0; i < pixels.length; i += 4) {
+        const r = pixels[i];
+        const g = pixels[i + 1];
+        const b = pixels[i + 2];
+        red[r]++;
+        green[g]++;
+        blue[b]++;
+        luma[Math.min(255, Math.round(r * 0.299 + g * 0.587 + b * 0.114))]++;
+      }
+
+      let maxBin = 1;
+      for (let i = 0; i < 256; i++) {
+        maxBin = Math.max(maxBin, red[i], green[i], blue[i], luma[i]);
+      }
+
+      const ctx = histogramCanvas.getContext('2d');
+      const width = histogramCanvas.width;
+      const height = histogramCanvas.height;
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = '#07090d';
+      ctx.fillRect(0, 0, width, height);
+
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+      ctx.lineWidth = 1;
+      for (let i = 1; i < 4; i++) {
+        const y = Math.round((height * i) / 4);
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(width, y);
+        ctx.stroke();
+      }
+
+      function trace(values) {
+        ctx.beginPath();
+        ctx.moveTo(0, height - 1);
+        for (let i = 0; i < 256; i++) {
+          const x = (i / 255) * (width - 1);
+          const y = height - 3 - (values[i] / maxBin) * (height - 6);
+          ctx.lineTo(x, y);
+        }
+      }
+
+      trace(luma);
+      ctx.lineTo(width - 1, height - 1);
+      ctx.closePath();
+      ctx.fillStyle = 'rgba(220, 225, 232, 0.20)';
+      ctx.fill();
+
+      function stroke(values, color) {
+        trace(values);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+      }
+
+      stroke(red, 'rgba(255, 95, 95, 0.9)');
+      stroke(green, 'rgba(105, 235, 150, 0.9)');
+      stroke(blue, 'rgba(90, 150, 255, 0.9)');
+    }
+
+    function updateHistogramOverlayVisibility() {
+      if (!histogramOverlay.checked || !hasVisiblePreviewImage()) {
+        histogramPanel.hidden = true;
+        return;
+      }
+      drawHistogramOverlay();
+    }
+
+    function updateZoomControls() {
+      const hasImage = hasVisiblePreviewImage();
+      zoomOut.disabled = !hasImage || previewZoom <= MIN_PREVIEW_ZOOM;
+      zoomReset.disabled = !hasImage;
+      zoomIn.disabled = !hasImage || previewZoom >= MAX_PREVIEW_ZOOM;
+      zoomReset.textContent = `${Math.round(previewZoom * 100)}%`;
+      mainPreviewFrame.classList.toggle('has-image', hasImage);
+    }
+
+    function clampPreviewZoom(value) {
+      return Math.max(MIN_PREVIEW_ZOOM, Math.min(MAX_PREVIEW_ZOOM, value));
+    }
+
+    function getCompareSurfaces() {
+      if (compareGrid.hidden) return [];
+      return Array.from(compareGrid.querySelectorAll('.compare-pane')).map(pane => ({
+        frame: pane,
+        canvas: pane.querySelector('canvas'),
+      })).filter(surface => surface.canvas);
+    }
+
+    function getSinglePreviewSurface() {
+      return { frame: mainPreviewFrame, canvas: fullResolutionCanvas };
+    }
+
+    function getPrimaryPreviewSurface() {
+      const surfaces = getCompareSurfaces();
+      return surfaces.find(surface => !surface.canvas.hidden && surface.canvas.width > 0 && surface.canvas.height > 0)
+        || surfaces[0]
+        || getSinglePreviewSurface();
+    }
+
+    function getSurfaceForTarget(target) {
+      if (!compareGrid.hidden) {
+        const pane = target?.closest?.('.compare-pane');
+        const canvas = pane?.querySelector?.('canvas');
+        if (pane && canvas) return { frame: pane, canvas };
+      }
+      return getPrimaryPreviewSurface();
+    }
+
+    function isSameSurface(a, b) {
+      return a?.canvas && b?.canvas && a.canvas === b.canvas;
+    }
+
+    function hasVisiblePreviewImage() {
+      const surface = getPrimaryPreviewSurface();
+      return Boolean(surface?.canvas && !surface.canvas.hidden && surface.canvas.width > 0 && surface.canvas.height > 0);
+    }
+
+    function getPreviewFrameMetrics(surface = getPrimaryPreviewSurface()) {
+      const canvas = surface?.canvas || fullResolutionCanvas;
+      const frame = surface?.frame || mainPreviewFrame;
+      const frameW = Math.max(1, Math.floor(frame?.clientWidth || 0));
+      const frameH = Math.max(1, Math.floor(frame?.clientHeight || 0));
+      const rect = computeFitRect(canvas.width, canvas.height, frameW, frameH);
+      const baseW = Math.max(1, rect.width);
+      const baseH = Math.max(1, rect.height);
+      return {
+        frameW,
+        frameH,
+        baseW,
+        baseH,
+        displayW: baseW * previewZoom,
+        displayH: baseH * previewZoom,
+      };
+    }
+
+    function clampPreviewPan(metrics = getPreviewFrameMetrics()) {
+      const maxX = Math.max(0, (metrics.displayW - metrics.frameW) / 2);
+      const maxY = Math.max(0, (metrics.displayH - metrics.frameH) / 2);
+      previewPanX = Math.max(-maxX, Math.min(maxX, previewPanX));
+      previewPanY = Math.max(-maxY, Math.min(maxY, previewPanY));
+    }
+
+    function clampPanForMetrics(panX, panY, metrics) {
+      const maxX = Math.max(0, (metrics.displayW - metrics.frameW) / 2);
+      const maxY = Math.max(0, (metrics.displayH - metrics.frameH) / 2);
+      return {
+        x: Math.max(-maxX, Math.min(maxX, panX)),
+        y: Math.max(-maxY, Math.min(maxY, panY)),
+      };
+    }
+
+    function getPreviewCenter(metrics = getPreviewFrameMetrics()) {
+      return {
+        x: metrics.displayW ? -previewPanX / metrics.displayW : 0,
+        y: metrics.displayH ? -previewPanY / metrics.displayH : 0,
+      };
+    }
+
+    function getSurfacePan(surface, metrics = getPreviewFrameMetrics(surface)) {
+      const primary = getPrimaryPreviewSurface();
+      if (isSameSurface(surface, primary)) {
+        return { x: previewPanX, y: previewPanY };
+      }
+      const center = getPreviewCenter();
+      return {
+        x: -center.x * metrics.displayW,
+        y: -center.y * metrics.displayH,
+      };
+    }
+
+    function setPreviewPanFromSurface(surface, panX, panY, metrics = getPreviewFrameMetrics(surface)) {
+      const primary = getPrimaryPreviewSurface();
+      if (isSameSurface(surface, primary)) {
+        previewPanX = panX;
+        previewPanY = panY;
+        return;
+      }
+      const centerX = metrics.displayW ? -panX / metrics.displayW : 0;
+      const centerY = metrics.displayH ? -panY / metrics.displayH : 0;
+      const primaryMetrics = getPreviewFrameMetrics(primary);
+      previewPanX = -centerX * primaryMetrics.displayW;
+      previewPanY = -centerY * primaryMetrics.displayH;
+    }
+
+    function applySurfaceTransform(surface, metrics, panX, panY) {
+      surface.canvas.style.width = `${Math.round(metrics.baseW)}px`;
+      surface.canvas.style.height = `${Math.round(metrics.baseH)}px`;
+      surface.canvas.style.transform = `matrix(${previewZoom}, 0, 0, ${previewZoom}, ${panX.toFixed(3)}, ${panY.toFixed(3)})`;
+    }
+
+    function clearPreviewSurfaceTransforms() {
+      fullResolutionCanvas.style.transform = '';
+      for (const { canvas } of getCompareSurfaces()) {
+        canvas.style.transform = '';
+      }
+    }
+
+    function setPreviewZoom(value, anchor = null) {
+      if (!hasVisiblePreviewImage()) {
+        previewZoom = clampPreviewZoom(value);
+        updateZoomControls();
+        return;
+      }
+
+      const surface = anchor?.surface || getPrimaryPreviewSurface();
+      const oldMetrics = getPreviewFrameMetrics(surface);
+      const oldPan = getSurfacePan(surface, oldMetrics);
+      const oldZoom = previewZoom;
+      const nextZoom = clampPreviewZoom(value);
+      if (nextZoom === oldZoom) {
+        fitMainCanvasToFrame();
+        return;
+      }
+
+      if (anchor) {
+        const frameRect = surface.frame.getBoundingClientRect();
+        const anchorX = anchor.x - frameRect.left - frameRect.width / 2;
+        const anchorY = anchor.y - frameRect.top - frameRect.height / 2;
+        const imageX = oldMetrics.displayW ? (anchorX - oldPan.x) / oldMetrics.displayW : 0;
+        const imageY = oldMetrics.displayH ? (anchorY - oldPan.y) / oldMetrics.displayH : 0;
+        previewZoom = nextZoom;
+        const nextMetrics = getPreviewFrameMetrics(surface);
+        setPreviewPanFromSurface(
+          surface,
+          anchorX - imageX * nextMetrics.displayW,
+          anchorY - imageY * nextMetrics.displayH,
+          nextMetrics
+        );
+      } else {
+        previewZoom = nextZoom;
+      }
+      schedulePreviewTransformUpdate();
+    }
+
+    function capturePreviewViewState() {
+      if (!hasVisiblePreviewImage()) return null;
+      const metrics = getPreviewFrameMetrics();
+      return {
+        zoom: previewZoom,
+        centerX: metrics.displayW ? -previewPanX / metrics.displayW : 0,
+        centerY: metrics.displayH ? -previewPanY / metrics.displayH : 0,
+      };
+    }
+
+    function restorePreviewViewState(state) {
+      if (!state || !hasVisiblePreviewImage()) return false;
+      previewZoom = clampPreviewZoom(state.zoom);
+      const metrics = getPreviewFrameMetrics();
+      previewPanX = -state.centerX * metrics.displayW;
+      previewPanY = -state.centerY * metrics.displayH;
+      fitMainCanvasToFrame();
+      return true;
+    }
+
+    function resetPreviewView() {
+      if (previewTransformFrame) {
+        cancelAnimationFrame(previewTransformFrame);
+        previewTransformFrame = 0;
+      }
+      previewZoom = 1;
+      previewPanX = 0;
+      previewPanY = 0;
+      activePreviewPointers.clear();
+      previewDragStart = null;
+      previewPinchStart = null;
+      mainPreviewFrame.classList.remove('is-panning');
+      clearPreviewSurfaceTransforms();
+      updateZoomControls();
+    }
+
+    function schedulePreviewTransformUpdate() {
+      if (previewTransformFrame) return;
+      previewTransformFrame = requestAnimationFrame(() => {
+        previewTransformFrame = 0;
+        fitMainCanvasToFrame();
+      });
+    }
+
+    function fitMainCanvasToFrame() {
+      if (!hasVisiblePreviewImage()) {
+        clearPreviewSurfaceTransforms();
+        updateZoomControls();
+        return;
+      }
+
+      const primary = getPrimaryPreviewSurface();
+      const primaryMetrics = getPreviewFrameMetrics(primary);
+      clampPreviewPan(primaryMetrics);
+      applySurfaceTransform(primary, primaryMetrics, previewPanX, previewPanY);
+
+      const center = getPreviewCenter(primaryMetrics);
+      for (const surface of getCompareSurfaces()) {
+        if (isSameSurface(surface, primary)) continue;
+        if (surface.canvas.hidden || !surface.canvas.width || !surface.canvas.height) continue;
+        const metrics = getPreviewFrameMetrics(surface);
+        const clamped = clampPanForMetrics(-center.x * metrics.displayW, -center.y * metrics.displayH, metrics);
+        applySurfaceTransform(surface, metrics, clamped.x, clamped.y);
+      }
+      updateZoomControls();
+    }
+
+    function resetMainViewer(message = 'Select a folder, then choose an image from the filmstrip.') {
+      mainPreviewRequestId++;
+      fullResolutionCanvas.hidden = true;
+      fullResolutionCanvas.style.width = '';
+      fullResolutionCanvas.style.height = '';
+      compareGrid.hidden = true;
+      compareGrid.innerHTML = '';
+      resetPreviewView();
+      viewerEmpty.hidden = false;
+      viewerEmpty.textContent = message;
+      fullPreviewTitle.textContent = 'No image selected';
+      fullResolutionStatus.textContent = '';
+      mainPreviewResolution = null;
+      overlayExif = {};
+      metadataEl.textContent = 'Load a RAW file to see metadata.';
+      updateMetadataOverlayVisibility();
+      updateHistogramOverlayVisibility();
+      const ctx = fullResolutionCanvas.getContext('2d');
+      ctx.clearRect(0, 0, fullResolutionCanvas.width, fullResolutionCanvas.height);
+      updateZoomControls();
+    }
+
+    function getGlobalExposureEV() {
+      const ev = Number(globalExposure?.value);
+      return Number.isFinite(ev) ? ev : 0;
+    }
+
+    function getGlobalExposureScale() {
+      return Math.pow(2, getGlobalExposureEV());
+    }
+
+    function formatExposureEV(ev) {
+      const rounded = Math.round(ev * 10) / 10;
+      return `${rounded > 0 ? '+' : ''}${rounded.toFixed(1)} EV`;
+    }
+
+    function updateExposureLabel() {
+      globalExposureValue.textContent = formatExposureEV(getGlobalExposureEV());
+    }
+
+    function scaleUint16(data, scale) {
+      if (!data || !Number.isFinite(scale) || scale === 1) return data;
+      const output = new Uint16Array(data.length);
+      for (let i = 0; i < data.length; i++) {
+        output[i] = Math.max(0, Math.min(65535, Math.round(data[i] * scale)));
+      }
+      return output;
+    }
+
+    function scaleUint8(data, scale) {
+      if (!data || !Number.isFinite(scale) || scale === 1) return data;
+      const output = new Uint8Array(data.length);
+      for (let i = 0; i < data.length; i++) {
+        output[i] = Math.max(0, Math.min(255, Math.round(data[i] * scale)));
+      }
+      return output;
+    }
+
+    function clearRenderCache() {
+      renderCacheStore = new Map();
+    }
+
+    function getActiveRenderCache(file = selectedFile) {
+      if (!file) return null;
+      let cache = renderCacheStore.get(file);
+      if (cache) {
+        renderCacheStore.delete(file);
+        renderCacheStore.set(file, cache);
+        return cache;
+      }
+      cache = {
+        file,
+        bufferPromise: null,
+        rawInfoPromise: null,
+        exposureTargetsPromise: null,
+        processedLowPromise: null,
+        processedFullPromise: null,
+      };
+      renderCacheStore.set(file, cache);
+      trimRenderCache(file);
+      return cache;
+    }
+
+    function trimRenderCache(protectedFile = selectedFile) {
+      while (renderCacheStore.size > MAX_RENDER_CACHE_FILES) {
+        const oldestFile = renderCacheStore.keys().next().value;
+        if (!oldestFile || oldestFile === protectedFile) {
+          if (oldestFile) {
+            const protectedCache = renderCacheStore.get(oldestFile);
+            renderCacheStore.delete(oldestFile);
+            renderCacheStore.set(oldestFile, protectedCache);
+          }
+          continue;
+        }
+        renderCacheStore.delete(oldestFile);
+      }
+    }
+
+    async function getFileBuffer(file) {
+      const cache = getActiveRenderCache(file);
+      if (!cache) return file.arrayBuffer();
+      if (selectedFile === file && rawBuffer) {
+        cache.bufferPromise = Promise.resolve(rawBuffer);
+        return rawBuffer;
+      }
+      if (!cache.bufferPromise) {
+        cache.bufferPromise = file.arrayBuffer();
+      }
+      return cache.bufferPromise;
+    }
+
+    function seedRenderCacheBuffer(file, buffer) {
+      if (!file || !buffer) return;
+      const cache = getActiveRenderCache(file);
+      if (!cache) {
+        return;
+      }
+      cache.bufferPromise = Promise.resolve(buffer);
+    }
+
+    async function getCachedRawPreviewInfo(file) {
+      const cache = getActiveRenderCache(file);
+      if (!cache) return null;
+      if (!cache.rawInfoPromise) {
+        cache.rawInfoPromise = (async () => {
+          const buffer = await getFileBuffer(file);
+          const DirectLibRaw = await getDirectLibRawModule();
+          const raw = new DirectLibRaw.LibRaw();
+          try {
+            const info = getRawPreviewInfo(raw, buffer);
+            info.rawView = new Uint16Array(info.rawView);
+            return info;
+          } finally {
+            if (typeof raw.delete === 'function') raw.delete();
+          }
+        })();
+      }
+      return cache.rawInfoPromise;
+    }
+
+    async function getCachedProcessedRGB(file, resolution = 'low') {
+      const cache = getActiveRenderCache(file);
+      if (!cache) return null;
+      const cacheKey = resolution === 'full' ? 'processedFullPromise' : 'processedLowPromise';
+      if (!cache[cacheKey]) {
+        cache[cacheKey] = (async () => {
+          const buffer = await getFileBuffer(file);
+          const DirectLibRaw = await getDirectLibRawModule();
+          const raw = new DirectLibRaw.LibRaw();
+          try {
+            raw.open(buffer, {
+              outputColor: 1,
+              outputBps: 8,
+              halfSize: resolution === 'low' ? 1 : 0,
+              noInterpolation: false,
+              useCameraWb: 1,
+              noAutoBright: true,
+            });
+            const image = raw.imageData();
+            return {
+              rgb: processedImageToRGB8(image),
+              width: image.width,
+              height: image.height,
+            };
+          } finally {
+            if (typeof raw.delete === 'function') raw.delete();
+          }
+        })();
+      }
+      return cache[cacheKey];
+    }
+
+    async function getCachedExposureTargets(file) {
+      const cache = getActiveRenderCache(file);
+      if (!cache) return null;
+      if (!cache.exposureTargetsPromise) {
+        cache.exposureTargetsPromise = (async () => {
+          const processed = await getCachedProcessedRGB(file, 'low');
+          return colorChannelExposureTargetsFromRGB8(processed?.rgb);
+        })();
+      }
+      return cache.exposureTargetsPromise;
+    }
+
+    function showWarning(msg) {
+      warningText.textContent = msg;
+      warningPanel.style.display = 'block';
+    }
+
+    function showMetadata(meta) {
+      let html = formatMetadataOverlay(meta);
+      const color = meta.color_data;
+      if (color) {
+        html += `\n\nBlack Level: ${color.black}\n`;
+        html += `Maximum: ${color.maximum}\n`;
+        html += `Data Maximum: ${color.data_maximum}\n`;
+      }
+      if (meta.raw_width && meta.raw_height) html += `Raw: ${meta.raw_width} x ${meta.raw_height}\n`;
+      if (meta.orientation) html += `Orientation: ${meta.orientation}\n`;
+      metadataEl.textContent = html;
+      updateMetadataOverlayVisibility();
+    }
+
+    function setThumbState(row, state, text) {
+      const stateEl = row?.querySelector('.thumb-state');
+      if (!stateEl) return;
+      stateEl.classList.toggle('ready', state === 'ready');
+      stateEl.textContent = text || '';
+    }
+
+    function readProcessedPixel8(image, pixelIndex, channel) {
+      const colors = image.colors || 3;
+      const sampleIndex = pixelIndex * colors + channel;
+      if (image.bits === 16) {
+        const src = image.data instanceof Uint16Array
+          ? image.data
+          : new Uint16Array(image.data.buffer, image.data.byteOffset, Math.floor(image.data.byteLength / 2));
+        return Math.min(255, Math.round((src[sampleIndex] || 0) / 257));
+      }
+      return image.data[sampleIndex] || 0;
+    }
+
+    function computeFitRect(srcW, srcH, dstW, dstH) {
+      if (!srcW || !srcH || !dstW || !dstH) {
+        return { x: 0, y: 0, width: dstW, height: dstH };
+      }
+      const scale = Math.min(dstW / srcW, dstH / srcH);
+      const width = Math.max(1, Math.round(srcW * scale));
+      const height = Math.max(1, Math.round(srcH * scale));
+      return {
+        x: Math.floor((dstW - width) / 2),
+        y: Math.floor((dstH - height) / 2),
+        width,
+        height,
+      };
+    }
+
+    function drawProcessedImageFit(canvas, image, targetW, targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#05070d';
+      ctx.fillRect(0, 0, targetW, targetH);
+
+      const rect = computeFitRect(image.width, image.height, targetW, targetH);
+      const imgData = ctx.createImageData(rect.width, rect.height);
+      for (let y = 0; y < rect.height; y++) {
+        const srcY = Math.min(image.height - 1, Math.floor((y / rect.height) * image.height));
+        for (let x = 0; x < rect.width; x++) {
+          const srcX = Math.min(image.width - 1, Math.floor((x / rect.width) * image.width));
+          const srcIdx = srcY * image.width + srcX;
+          const dst = (y * rect.width + x) * 4;
+          imgData.data[dst + 0] = readProcessedPixel8(image, srcIdx, 0);
+          imgData.data[dst + 1] = readProcessedPixel8(image, srcIdx, 1);
+          imgData.data[dst + 2] = readProcessedPixel8(image, srcIdx, 2);
+          imgData.data[dst + 3] = 255;
+        }
+      }
+      ctx.putImageData(imgData, rect.x, rect.y);
+    }
+
+    function drawProcessedImageFull(canvas, image) {
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.createImageData(image.width, image.height);
+      const totalPixels = image.width * image.height;
+      for (let i = 0; i < totalPixels; i++) {
+        const dst = i * 4;
+        imgData.data[dst + 0] = readProcessedPixel8(image, i, 0);
+        imgData.data[dst + 1] = readProcessedPixel8(image, i, 1);
+        imgData.data[dst + 2] = readProcessedPixel8(image, i, 2);
+        imgData.data[dst + 3] = 255;
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function drawProcessedGrayFit(canvas, image, targetW, targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#05070d';
+      ctx.fillRect(0, 0, targetW, targetH);
+
+      const rect = computeFitRect(image.width, image.height, targetW, targetH);
+      const imgData = ctx.createImageData(rect.width, rect.height);
+      for (let y = 0; y < rect.height; y++) {
+        const srcY = Math.min(image.height - 1, Math.floor((y / rect.height) * image.height));
+        for (let x = 0; x < rect.width; x++) {
+          const srcX = Math.min(image.width - 1, Math.floor((x / rect.width) * image.width));
+          const srcIdx = srcY * image.width + srcX;
+          const gray = Math.round(
+            readProcessedPixel8(image, srcIdx, 0) * 0.299 +
+            readProcessedPixel8(image, srcIdx, 1) * 0.587 +
+            readProcessedPixel8(image, srcIdx, 2) * 0.114
+          );
+          const dst = (y * rect.width + x) * 4;
+          imgData.data[dst + 0] = gray;
+          imgData.data[dst + 1] = gray;
+          imgData.data[dst + 2] = gray;
+          imgData.data[dst + 3] = 255;
+        }
+      }
+      ctx.putImageData(imgData, rect.x, rect.y);
+    }
+
+    function drawProcessedGrayFull(canvas, image) {
+      canvas.width = image.width;
+      canvas.height = image.height;
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.createImageData(image.width, image.height);
+      const totalPixels = image.width * image.height;
+      for (let i = 0; i < totalPixels; i++) {
+        const gray = Math.round(
+          readProcessedPixel8(image, i, 0) * 0.299 +
+          readProcessedPixel8(image, i, 1) * 0.587 +
+          readProcessedPixel8(image, i, 2) * 0.114
+        );
+        const dst = i * 4;
+        imgData.data[dst + 0] = gray;
+        imgData.data[dst + 1] = gray;
+        imgData.data[dst + 2] = gray;
+        imgData.data[dst + 3] = 255;
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function exposureScale8(value, scale) {
+      if (!Number.isFinite(scale) || scale === 1) return value;
+      return Math.max(0, Math.min(255, Math.round(value * scale)));
+    }
+
+    function drawRGB8Fit(canvas, rgb, srcW, srcH, targetW, targetH, exposureScale = 1) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#05070d';
+      ctx.fillRect(0, 0, targetW, targetH);
+
+      const rect = computeFitRect(srcW, srcH, targetW, targetH);
+      const imgData = ctx.createImageData(rect.width, rect.height);
+      const applyExposure = Number.isFinite(exposureScale) && exposureScale !== 1;
+      for (let y = 0; y < rect.height; y++) {
+        const srcY = Math.min(srcH - 1, Math.floor((y / rect.height) * srcH));
+        for (let x = 0; x < rect.width; x++) {
+          const srcX = Math.min(srcW - 1, Math.floor((x / rect.width) * srcW));
+          const src = (srcY * srcW + srcX) * 3;
+          const dst = (y * rect.width + x) * 4;
+          imgData.data[dst + 0] = applyExposure ? exposureScale8(rgb[src + 0], exposureScale) : rgb[src + 0];
+          imgData.data[dst + 1] = applyExposure ? exposureScale8(rgb[src + 1], exposureScale) : rgb[src + 1];
+          imgData.data[dst + 2] = applyExposure ? exposureScale8(rgb[src + 2], exposureScale) : rgb[src + 2];
+          imgData.data[dst + 3] = 255;
+        }
+      }
+      ctx.putImageData(imgData, rect.x, rect.y);
+    }
+
+    function drawGrayFromRGB8Fit(canvas, rgb, srcW, srcH, targetW, targetH, exposureScale = 1) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#05070d';
+      ctx.fillRect(0, 0, targetW, targetH);
+
+      const rect = computeFitRect(srcW, srcH, targetW, targetH);
+      const imgData = ctx.createImageData(rect.width, rect.height);
+      const applyExposure = Number.isFinite(exposureScale) && exposureScale !== 1;
+      for (let y = 0; y < rect.height; y++) {
+        const srcY = Math.min(srcH - 1, Math.floor((y / rect.height) * srcH));
+        for (let x = 0; x < rect.width; x++) {
+          const srcX = Math.min(srcW - 1, Math.floor((x / rect.width) * srcW));
+          const src = (srcY * srcW + srcX) * 3;
+          const baseGray = rgb[src + 0] * 0.299 + rgb[src + 1] * 0.587 + rgb[src + 2] * 0.114;
+          const gray = applyExposure ? exposureScale8(baseGray, exposureScale) : Math.round(baseGray);
+          const dst = (y * rect.width + x) * 4;
+          imgData.data[dst + 0] = gray;
+          imgData.data[dst + 1] = gray;
+          imgData.data[dst + 2] = gray;
+          imgData.data[dst + 3] = 255;
+        }
+      }
+      ctx.putImageData(imgData, rect.x, rect.y);
+    }
+
+    function drawRGB8Full(canvas, rgb, width, height, exposureScale = 1) {
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.createImageData(width, height);
+      const applyExposure = Number.isFinite(exposureScale) && exposureScale !== 1;
+      for (let i = 0; i < width * height; i++) {
+        const src = i * 3;
+        const dst = i * 4;
+        imgData.data[dst + 0] = applyExposure ? exposureScale8(rgb[src + 0], exposureScale) : rgb[src + 0];
+        imgData.data[dst + 1] = applyExposure ? exposureScale8(rgb[src + 1], exposureScale) : rgb[src + 1];
+        imgData.data[dst + 2] = applyExposure ? exposureScale8(rgb[src + 2], exposureScale) : rgb[src + 2];
+        imgData.data[dst + 3] = 255;
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function drawGrayFromRGB8Full(canvas, rgb, width, height, exposureScale = 1) {
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.createImageData(width, height);
+      const applyExposure = Number.isFinite(exposureScale) && exposureScale !== 1;
+      for (let i = 0; i < width * height; i++) {
+        const src = i * 3;
+        const baseGray = rgb[src + 0] * 0.299 + rgb[src + 1] * 0.587 + rgb[src + 2] * 0.114;
+        const gray = applyExposure ? exposureScale8(baseGray, exposureScale) : Math.round(baseGray);
+        const dst = i * 4;
+        imgData.data[dst + 0] = gray;
+        imgData.data[dst + 1] = gray;
+        imgData.data[dst + 2] = gray;
+        imgData.data[dst + 3] = 255;
+      }
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function drawBitmapFit(canvas, bitmap, targetW, targetH) {
+      canvas.width = targetW;
+      canvas.height = targetH;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#05070d';
+      ctx.fillRect(0, 0, targetW, targetH);
+      const rect = computeFitRect(bitmap.width, bitmap.height, targetW, targetH);
+      ctx.drawImage(bitmap, rect.x, rect.y, rect.width, rect.height);
+    }
+
+    function drawBitmapFull(canvas, bitmap) {
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(bitmap, 0, 0);
+    }
+
+    function getMainPreviewSize(srcW, srcH) {
+      const frame = fullResolutionCanvas.parentElement;
+      const frameW = Math.max(320, Math.floor(frame?.clientWidth || 1200));
+      const frameH = Math.max(240, Math.floor(Math.min(window.innerHeight * 0.68, frame?.clientHeight || 720)));
+      const rect = computeFitRect(srcW || frameW, srcH || frameH, frameW, frameH);
+      return { width: rect.width, height: rect.height };
+    }
+
+    function getOrientedSize(width, height, orientation) {
+      return isQuarterTurnOrientation(orientation) ? { width: height, height: width } : { width, height };
+    }
+
+    function mapOrientedToSource(x, y, width, height, orientation) {
+      switch (orientation) {
+        case 2: return { x: width - 1 - x, y };
+        case 3: return { x: width - 1 - x, y: height - 1 - y };
+        case 4: return { x, y: height - 1 - y };
+        case 5: return { x: y, y: x };
+        case 6: return { x: y, y: height - 1 - x };
+        case 7: return { x: width - 1 - y, y: height - 1 - x };
+        case 8: return { x: width - 1 - y, y: x };
+        default: return { x, y };
+      }
+    }
+
+    function getRawPreviewInfo(raw, buffer) {
+      raw.open(buffer, {
+        noInterpolation: true,
+        outputColor: 0,
+        outputBps: 16,
+      });
+
+      const rawImg = raw.rawImageData();
+      if (!rawImg || !rawImg.length) {
+        throw new Error('Failed to get raw image data');
+      }
+
+      const rawView = rawImg instanceof Uint16Array
+        ? rawImg
+        : new Uint16Array(rawImg.buffer, rawImg.byteOffset, Math.floor(rawImg.byteLength / 2));
+      const meta = raw.metadata(true);
+      meta.orientation = parseTiffOrientation(buffer);
+
+      let cfaPattern = null;
+      try {
+        cfaPattern = normalizeCFAPattern(raw.cfaPattern(), meta);
+      } catch {
+        cfaPattern = null;
+      }
+      if (!cfaPattern && meta.filters !== undefined) {
+        cfaPattern = filtersToPattern(meta.filters, meta.camera_make);
+      }
+      if (!cfaPattern || !BAYER_PHASES[cfaPattern]) {
+        throw new Error(`Could not determine CFA pattern. filters=${meta.filters || 'unknown'}.`);
+      }
+
+      const sensorVisible = getSensorVisibleSize(meta, meta.orientation);
+      return {
+        rawView,
+        meta,
+        rawWidth: meta.raw_width,
+        rawHeight: meta.raw_height,
+        topMargin: meta.top_margin || 0,
+        leftMargin: meta.left_margin || 0,
+        visibleWidth: sensorVisible.width,
+        visibleHeight: sensorVisible.height,
+        blackLevel: meta.color_data?.black || 0,
+        whiteLevel: meta.color_data?.maximum || 0,
+        cfaPattern,
+        orientation: meta.orientation || 1,
+      };
+    }
+
+    function getCFAChannelOrientedSize(info, channel) {
+      const phase = BAYER_PHASES[info.cfaPattern]?.[channel];
+      if (!phase) {
+        throw new Error(`Channel "${channel}" is not available for ${info.cfaPattern}.`);
+      }
+      const sourceW = phase.x < info.visibleWidth ? Math.floor((info.visibleWidth - 1 - phase.x) / 2) + 1 : 0;
+      const sourceH = phase.y < info.visibleHeight ? Math.floor((info.visibleHeight - 1 - phase.y) / 2) + 1 : 0;
+      const oriented = getOrientedSize(sourceW, sourceH, info.orientation);
+      return { phase, sourceW, sourceH, oriented };
+    }
+
+    function sampleCFAChannelData(info, channel, width, height) {
+      const { phase, sourceW, sourceH, oriented } = getCFAChannelOrientedSize(info, channel);
+      const samples = new Uint16Array(width * height);
+
+      for (let y = 0; y < height; y++) {
+        const orientedY = Math.min(oriented.height - 1, Math.floor((y / height) * oriented.height));
+        for (let x = 0; x < width; x++) {
+          const orientedX = Math.min(oriented.width - 1, Math.floor((x / width) * oriented.width));
+          const source = mapOrientedToSource(orientedX, orientedY, sourceW, sourceH, info.orientation);
+          const rawX = info.leftMargin + phase.x + source.x * 2;
+          const rawY = info.topMargin + phase.y + source.y * 2;
+          const value = rawX < info.rawWidth && rawY < info.rawHeight
+            ? info.rawView[rawY * info.rawWidth + rawX]
+            : 0;
+          samples[y * width + x] = rawSampleTo16Bit(value, info.blackLevel, SUBTRACT_BLACK_LEVEL);
+        }
+      }
+
+      return { data: samples, sourceWidth: oriented.width, sourceHeight: oriented.height };
+    }
+
+    function sampleCFAChannelPreview(canvas, info, channel, targetStats = null) {
+      const { oriented } = getCFAChannelOrientedSize(info, channel);
+      const size = getMainPreviewSize(oriented.width, oriented.height);
+      const samples = sampleCFAChannelData(info, channel, size.width, size.height);
+      const matched = matchMonoExposureToTargetChannel(samples.data, targetStats);
+      const displayData = scaleUint16(matched.data, getGlobalExposureScale());
+      drawPreview(canvas, displayData, size.width, size.height, false, 65535, 1);
+      return `${oriented.width} x ${oriented.height} ${channel} CFA low-res${matched.targetStats ? `, matched to ${getCFAColorChannelLabel(channel)}` : ''}`;
+    }
+
+    function renderCFAChannelFull(canvas, info, channel, targetStats = null) {
+      const extracted = extractCFAChannel(
+        info.rawView,
+        info.rawWidth,
+        info.rawHeight,
+        info.topMargin,
+        info.leftMargin,
+        info.visibleWidth,
+        info.visibleHeight,
+        info.cfaPattern,
+        channel,
+        info.blackLevel
+      );
+      const oriented = orientMonoImage(extracted.data, extracted.width, extracted.height, info.orientation);
+      const matched = matchMonoExposureToTargetChannel(oriented.data, targetStats);
+      const displayData = scaleUint16(matched.data, getGlobalExposureScale());
+      drawPreview(canvas, displayData, oriented.width, oriented.height, false, 65535, 1);
+      return `${oriented.width} x ${oriented.height} ${channel} CFA full-res${matched.targetStats ? `, matched to ${getCFAColorChannelLabel(channel)}` : ''}`;
+    }
+
+    async function renderRawLowResolutionPreview(file, canvas, requestId, mode) {
+      if (isCfaPreviewMode(mode)) {
+        const [info, targets] = await Promise.all([
+          getCachedRawPreviewInfo(file),
+          getCachedExposureTargets(file),
+        ]);
+        if (requestId !== mainPreviewRequestId) return null;
+        return sampleCFAChannelPreview(canvas, info, mode, getCFAExposureTarget(targets, mode));
+      }
+
+      const processed = await getCachedProcessedRGB(file, 'low');
+      if (requestId !== mainPreviewRequestId) return null;
+      const size = getMainPreviewSize(processed.width, processed.height);
+      const exposureScale = getGlobalExposureScale();
+      if (mode === 'BW') {
+        drawGrayFromRGB8Fit(canvas, processed.rgb, processed.width, processed.height, size.width, size.height, exposureScale);
+        return `${processed.width} x ${processed.height} B&W low-res`;
+      }
+      drawRGB8Fit(canvas, processed.rgb, processed.width, processed.height, size.width, size.height, exposureScale);
+      return `${processed.width} x ${processed.height} color low-res`;
+    }
+
+    async function renderBrowserImageLowResolutionPreview(file, canvas, requestId) {
+      const bitmap = await createImageBitmap(file, {
+        resizeWidth: 1800,
+        resizeQuality: 'high',
+      });
+      try {
+        if (requestId !== mainPreviewRequestId) return null;
+        const size = getMainPreviewSize(bitmap.width, bitmap.height);
+        drawBitmapFit(canvas, bitmap, size.width, size.height);
+        return `${bitmap.width} x ${bitmap.height} low-res`;
+      } finally {
+        bitmap.close?.();
+      }
+    }
+
+    async function showLowResolutionPreview(file) {
+      if (!file) return;
+      if (isCompareActive()) {
+        return showComparePreview(file, 'low');
+      }
+      const mode = getPreviewMode();
+      const previousViewState = capturePreviewViewState();
+      const requestId = ++mainPreviewRequestId;
+      mainPreviewResolution = 'low';
+      fullPreviewTitle.textContent = `${file.name} - ${getPreviewModeLabel(mode)}`;
+      fullResolutionStatus.textContent = `Loading ${getPreviewModeLabel(mode)} preview...`;
+      viewerEmpty.hidden = true;
+      compareGrid.hidden = true;
+      compareGrid.innerHTML = '';
+      fullResolutionCanvas.hidden = false;
+
+      try {
+        let details;
+        if (isRawFile(file)) {
+          details = await renderRawLowResolutionPreview(file, fullResolutionCanvas, requestId, mode);
+        } else if (isBrowserImageFile(file)) {
+          if (mode !== 'Color') {
+            throw new Error('CFA/B&W preview modes are only available for RAW files.');
+          }
+          details = await renderBrowserImageLowResolutionPreview(file, fullResolutionCanvas, requestId);
+        } else {
+          throw new Error('Preview unsupported');
+        }
+        if (!details || requestId !== mainPreviewRequestId) return;
+        fullResolutionStatus.textContent = details;
+        if (!restorePreviewViewState(previousViewState)) {
+          fitMainCanvasToFrame();
+        }
+        updateHistogramOverlayVisibility();
+        scheduleAdjacentPrefetch();
+      } catch (err) {
+        if (requestId !== mainPreviewRequestId) return;
+        fullResolutionCanvas.hidden = true;
+        viewerEmpty.hidden = false;
+        viewerEmpty.textContent = 'Preview failed.';
+        fullResolutionStatus.textContent = 'Failed';
+        mainPreviewResolution = null;
+        updateZoomControls();
+        updateHistogramOverlayVisibility();
+        setStatus(`Low-res preview failed: ${err.message}`, 'error');
+      }
+    }
+
+    function getThumbnailWorker(index) {
+      if (!thumbnailWorkers[index]) {
+        thumbnailWorkers[index] = new LibRaw();
+      }
+      return thumbnailWorkers[index];
+    }
+
+    function makeThumbnailCancelError() {
+      const error = new Error(THUMBNAIL_CANCELLED_MESSAGE);
+      error.name = 'AbortError';
+      return error;
+    }
+
+    function isThumbnailCancelError(err) {
+      return err?.name === 'AbortError' || err?.message === THUMBNAIL_CANCELLED_MESSAGE;
+    }
+
+    function throwIfThumbnailCanceled(token) {
+      if (token?.canceled) throw makeThumbnailCancelError();
+    }
+
+    function resetThumbnailWorker(index) {
+      const worker = thumbnailWorkers[index];
+      if (worker) {
+        worker.terminate?.(THUMBNAIL_CANCELLED_MESSAGE);
+      }
+      thumbnailWorkers[index] = null;
+    }
+
+    function cancelThumbnailTask(index) {
+      const task = activeThumbnailTasks.get(index);
+      if (task) {
+        task.token.canceled = true;
+        if (task.entry.thumbState === 'loading') {
+          task.entry.thumbState = 'idle';
+          const row = fileList.querySelector(`.file-row[data-file-id="${task.entry.id}"]`);
+          setThumbState(row, 'idle', 'Waiting');
+        }
+      }
+      resetThumbnailWorker(index);
+    }
+
+    function cancelAllThumbnailWork() {
+      thumbnailQueue = [];
+      for (const index of activeThumbnailTasks.keys()) {
+        cancelThumbnailTask(index);
+      }
+      if (thumbnailViewportFrame) {
+        cancelAnimationFrame(thumbnailViewportFrame);
+        thumbnailViewportFrame = 0;
+      }
+    }
+
+    async function drawEmbeddedRawThumbnail(thumb, canvas) {
+      if (!thumb?.data?.length) return false;
+      if (thumb.format === 'jpeg') {
+        const blob = new Blob([thumb.data], { type: 'image/jpeg' });
+        const bitmap = await createImageBitmap(blob);
+        try {
+          drawBitmapFit(canvas, bitmap, THUMB_WIDTH, THUMB_HEIGHT);
+        } finally {
+          bitmap.close?.();
+        }
+        return true;
+      }
+
+      if (!thumb.width || !thumb.height) return false;
+      if (thumb.format === 'bitmap') {
+        const data = thumb.data instanceof Uint8Array
+          ? thumb.data
+          : new Uint8Array(thumb.data.buffer, thumb.data.byteOffset || 0, thumb.data.byteLength || thumb.data.length);
+        if (data.length >= thumb.width * thumb.height * 3) {
+          drawRGB8Fit(canvas, data, thumb.width, thumb.height, THUMB_WIDTH, THUMB_HEIGHT);
+          return true;
+        }
+      }
+
+      return false;
+    }
+
+    async function renderRawThumbnail(file, canvas, worker, token) {
+      const raw = worker || getThumbnailWorker(0);
+      throwIfThumbnailCanceled(token);
+      const buffer = await file.arrayBuffer();
+      throwIfThumbnailCanceled(token);
+      await raw.open(buffer, {
+        outputColor: 1,
+        outputBps: 8,
+        halfSize: 1,
+        noInterpolation: false,
+        useCameraWb: 1,
+        noAutoBright: true,
+      });
+      throwIfThumbnailCanceled(token);
+
+      try {
+        const thumb = await raw.thumbnailData();
+        throwIfThumbnailCanceled(token);
+        if (await drawEmbeddedRawThumbnail(thumb, canvas)) {
+          throwIfThumbnailCanceled(token);
+          return;
+        }
+      } catch (err) {
+        if (isThumbnailCancelError(err)) throw err;
+        console.debug('Embedded RAW thumbnail unavailable:', err);
+      }
+
+      const image = await raw.imageData();
+      throwIfThumbnailCanceled(token);
+      drawProcessedImageFit(canvas, image, THUMB_WIDTH, THUMB_HEIGHT);
+    }
+
+    async function renderBrowserImageThumbnail(file, canvas) {
+      const bitmap = await createImageBitmap(file, {
+        resizeWidth: 320,
+        resizeHeight: 320,
+        resizeQuality: 'medium',
+      });
+      try {
+        drawBitmapFit(canvas, bitmap, THUMB_WIDTH, THUMB_HEIGHT);
+      } finally {
+        bitmap.close?.();
+      }
+    }
+
+    async function renderThumbnail(entry, worker, token) {
+      const row = fileList.querySelector(`.file-row[data-file-id="${entry.id}"]`);
+      const canvas = row?.querySelector('canvas');
+      if (!row || !canvas || entry.thumbState === 'ready') return;
+
+      entry.thumbState = 'loading';
+      setThumbState(row, 'loading', 'Loading');
+      try {
+        if (isRawFile(entry.file)) {
+          await renderRawThumbnail(entry.file, canvas, worker, token);
+        } else if (isBrowserImageFile(entry.file)) {
+          throwIfThumbnailCanceled(token);
+          await renderBrowserImageThumbnail(entry.file, canvas);
+        } else {
+          throw new Error('Preview unsupported');
+        }
+        throwIfThumbnailCanceled(token);
+        entry.thumbState = 'ready';
+        setThumbState(row, 'ready', '');
+      } catch (err) {
+        if (isThumbnailCancelError(err) || token?.canceled) {
+          if (entry.thumbState === 'loading') {
+            entry.thumbState = 'idle';
+            setThumbState(row, 'idle', 'Waiting');
+          }
+          return;
+        }
+        entry.thumbState = 'error';
+        entry.thumbError = err.message;
+        setThumbState(row, 'error', 'No preview');
+      }
+    }
+
+    function getThumbnailEntriesInRange(extraMargin = 0) {
+      const rootRect = fileList.getBoundingClientRect();
+      return Array.from(fileList.querySelectorAll('.file-row'))
+        .map(row => {
+          const rect = row.getBoundingClientRect();
+          const entry = folderEntries.find(item => item.id === row.dataset.fileId);
+          return { entry, rect };
+        })
+        .filter(item =>
+          item.entry &&
+          item.rect.right >= rootRect.left - extraMargin &&
+          item.rect.left <= rootRect.right + extraMargin
+        )
+        .sort((a, b) => a.rect.left - b.rect.left)
+        .map(item => item.entry);
+    }
+
+    function getThumbnailDistanceFromViewport(rect, rootRect) {
+      if (rect.right < rootRect.left) return rootRect.left - rect.right;
+      if (rect.left > rootRect.right) return rect.left - rootRect.right;
+      return 0;
+    }
+
+    function getThumbnailEntriesByViewportDistance() {
+      const rootRect = fileList.getBoundingClientRect();
+      return Array.from(fileList.querySelectorAll('.file-row'))
+        .map(row => {
+          const rect = row.getBoundingClientRect();
+          const entry = folderEntries.find(item => item.id === row.dataset.fileId);
+          return {
+            entry,
+            rect,
+            distance: getThumbnailDistanceFromViewport(rect, rootRect),
+          };
+        })
+        .filter(item => item.entry)
+        .sort((a, b) => (a.distance - b.distance) || (a.rect.left - b.rect.left))
+        .map(item => item.entry);
+    }
+
+    function mergeThumbnailOrder(...groups) {
+      const seen = new Set();
+      const ordered = [];
+      for (const group of groups) {
+        for (const entry of group) {
+          if (seen.has(entry.id)) continue;
+          seen.add(entry.id);
+          ordered.push(entry);
+        }
+      }
+      return ordered;
+    }
+
+    function cancelOffscreenThumbnailWork(visibleIds, hasVisibleWork) {
+      if (!hasVisibleWork) return;
+      for (const [index, task] of activeThumbnailTasks) {
+        if (visibleIds.has(task.entry.id)) continue;
+        cancelThumbnailTask(index);
+      }
+    }
+
+    function rebuildThumbnailQueueForViewport() {
+      if (!folderEntries.length) {
+        thumbnailQueue = [];
+        return;
+      }
+
+      const visibleEntries = getThumbnailEntriesInRange(0);
+      const backgroundEntries = getThumbnailEntriesByViewportDistance();
+      const visibleIds = new Set(visibleEntries.map(entry => entry.id));
+      const hasVisibleWork = visibleEntries.some(entry => entry.thumbState === 'idle');
+
+      cancelOffscreenThumbnailWork(visibleIds, hasVisibleWork);
+
+      const ordered = mergeThumbnailOrder(visibleEntries, backgroundEntries);
+      thumbnailQueue = ordered.filter(entry => entry.thumbState === 'idle');
+    }
+
+    function updateThumbnailQueueForViewport() {
+      thumbnailViewportFrame = 0;
+      rebuildThumbnailQueueForViewport();
+      runThumbnailQueue();
+    }
+
+    function refreshThumbnailAreaNow() {
+      if (thumbnailViewportFrame) {
+        cancelAnimationFrame(thumbnailViewportFrame);
+        thumbnailViewportFrame = 0;
+      }
+      updateThumbnailQueueForViewport();
+    }
+
+    function scheduleThumbnailAreaUpdate() {
+      if (thumbnailViewportFrame) return;
+      thumbnailViewportFrame = requestAnimationFrame(updateThumbnailQueueForViewport);
+    }
+
+    function getNextThumbnailEntry() {
+      while (thumbnailQueue.length) {
+        const entry = thumbnailQueue.shift();
+        if (entry?.thumbState === 'idle') return entry;
+      }
+      return null;
+    }
+
+    async function runThumbnailWorker(index) {
+      if (thumbnailWorkerRunning[index]) return;
+      thumbnailWorkerRunning[index] = true;
+      try {
+        while (true) {
+          rebuildThumbnailQueueForViewport();
+          const entry = getNextThumbnailEntry();
+          if (!entry) break;
+          const token = { canceled: false };
+          activeThumbnailTasks.set(index, { entry, token });
+          const worker = getThumbnailWorker(index);
+          try {
+            await renderThumbnail(entry, worker, token);
+          } finally {
+            if (activeThumbnailTasks.get(index)?.token === token) {
+              activeThumbnailTasks.delete(index);
+            }
+          }
+        }
+      } finally {
+        thumbnailWorkerRunning[index] = false;
+        if (thumbnailQueue.length) {
+          runThumbnailQueue();
+        }
+      }
+    }
+
+    function runThumbnailQueue() {
+      for (let index = 0; index < THUMBNAIL_CONCURRENCY; index++) {
+        if (!thumbnailWorkerRunning[index]) {
+          runThumbnailWorker(index);
+        }
+      }
+    }
+
+    function observeFolderRows() {
+      thumbnailObserver?.disconnect();
+      thumbnailObserver = null;
+      scheduleThumbnailAreaUpdate();
+    }
+
+    function createFolderRow(entry) {
+      const row = document.createElement('div');
+      row.className = 'file-row';
+      row.dataset.fileId = entry.id;
+      row.tabIndex = 0;
+
+      const thumbWrap = document.createElement('div');
+      thumbWrap.className = 'thumb-wrap';
+      const canvas = document.createElement('canvas');
+      canvas.width = THUMB_WIDTH;
+      canvas.height = THUMB_HEIGHT;
+      const thumbState = document.createElement('div');
+      thumbState.className = 'thumb-state';
+      thumbState.textContent = 'Waiting';
+      thumbWrap.append(canvas, thumbState);
+
+      const info = document.createElement('div');
+      info.className = 'file-info';
+      const name = document.createElement('div');
+      name.className = 'file-name';
+      name.textContent = entry.file.name;
+      const path = document.createElement('div');
+      path.className = 'file-path';
+      path.textContent = entry.path;
+      const details = document.createElement('div');
+      details.className = 'file-details';
+      const type = document.createElement('span');
+      type.textContent = isRawFile(entry.file) ? 'RAW' : getFileExtension(entry.file).replace('.', '').toUpperCase();
+      const size = document.createElement('span');
+      size.textContent = formatFileSize(entry.file.size);
+      details.append(type, size);
+      info.append(name, path, details);
+
+      row.addEventListener('click', () => selectFolderEntry(entry));
+      row.addEventListener('keydown', (event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          selectFolderEntry(entry);
+        }
+      });
+      row.append(thumbWrap, info);
+      return row;
+    }
+
+    function renderFolderList() {
+      cancelAllThumbnailWork();
+      fileList.innerHTML = '';
+      resetMainViewer(folderEntries.length ? 'Choose a RAW image from the filmstrip.' : 'Select a folder, then choose a RAW image from the filmstrip.');
+
+      if (!folderEntries.length) {
+        const empty = document.createElement('div');
+        empty.className = 'preview-label';
+        empty.style.padding = '14px';
+        empty.textContent = 'No RAW images in this folder.';
+        fileList.appendChild(empty);
+        updateFolderActions();
+        return;
+      }
+
+      const fragment = document.createDocumentFragment();
+      for (const entry of folderEntries) {
+        fragment.appendChild(createFolderRow(entry));
+      }
+      fileList.appendChild(fragment);
+      updateSelectedFolderRow();
+      observeFolderRows();
+      updateFolderActions();
+    }
+
+    async function selectFolderEntry(entry) {
+      selectedEntryId = entry.id;
+      resetPreviewView();
+      updateSelectedFolderRow();
+      updateFolderActions();
+      await loadFileForProcessing(entry.file);
+      await showLowResolutionPreview(entry.file);
+    }
+
+    async function selectFolderEntryByOffset(offset) {
+      if (!folderEntries.length) return;
+      const selectedIndex = folderEntries.findIndex(item => item.id === selectedEntryId);
+      const currentIndex = selectedIndex >= 0 ? selectedIndex : (offset > 0 ? -1 : folderEntries.length);
+      const nextIndex = Math.max(0, Math.min(folderEntries.length - 1, currentIndex + offset));
+      if (nextIndex === currentIndex && selectedEntryId) return;
+      await selectFolderEntry(folderEntries[nextIndex]);
+    }
+
+    async function renderFullResolutionMode(file, canvas, requestId, mode) {
+      if (isRawFile(file)) {
+        if (isCfaPreviewMode(mode)) {
+          const [info, targets] = await Promise.all([
+            getCachedRawPreviewInfo(file),
+            getCachedExposureTargets(file),
+          ]);
+          if (requestId !== mainPreviewRequestId) return null;
+          return renderCFAChannelFull(canvas, info, mode, getCFAExposureTarget(targets, mode));
+        }
+
+        const processed = await getCachedProcessedRGB(file, 'full');
+        if (requestId !== mainPreviewRequestId) return null;
+        const exposureScale = getGlobalExposureScale();
+        if (mode === 'BW') {
+          drawGrayFromRGB8Full(canvas, processed.rgb, processed.width, processed.height, exposureScale);
+          return `${processed.width} x ${processed.height} B&W full-res`;
+        }
+        drawRGB8Full(canvas, processed.rgb, processed.width, processed.height, exposureScale);
+        return `${processed.width} x ${processed.height} color full-res`;
+      }
+
+      if (isBrowserImageFile(file)) {
+        if (mode !== 'Color') {
+          throw new Error('Full-resolution CFA/B&W modes are only available for RAW files.');
+        }
+        const bitmap = await createImageBitmap(file);
+        try {
+          if (requestId !== mainPreviewRequestId) return null;
+          drawBitmapFull(canvas, bitmap);
+          return `${bitmap.width} x ${bitmap.height} full-res`;
+        } finally {
+          bitmap.close?.();
+        }
+      }
+
+      throw new Error('Full-resolution preview is not supported for this file type.');
+    }
+
+    async function showFullResolutionPreview(file = selectedFile, options = {}) {
+      if (!file) return false;
+      if (!options.forceSingle && isCompareActive()) {
+        return showComparePreview(file, 'full');
+      }
+
+      const mode = getPreviewMode();
+      const previousViewState = capturePreviewViewState();
+      const requestId = ++mainPreviewRequestId;
+      let rendered = false;
+      mainPreviewResolution = 'full';
+      showFullResolution.disabled = true;
+      viewerEmpty.hidden = true;
+      compareGrid.hidden = true;
+      compareGrid.innerHTML = '';
+      fullResolutionCanvas.hidden = false;
+      fullPreviewTitle.textContent = `${file.name} - ${getPreviewModeLabel(mode)}`;
+      fullResolutionStatus.textContent = `Rendering full-resolution ${getPreviewModeLabel(mode)}...`;
+
+      try {
+        const details = await renderFullResolutionMode(file, fullResolutionCanvas, requestId, mode);
+        if (!details || requestId !== mainPreviewRequestId) return false;
+        fullResolutionStatus.textContent = details;
+        rendered = true;
+      } catch (err) {
+        fullResolutionStatus.textContent = 'Failed';
+        mainPreviewResolution = null;
+        setStatus(`Full-resolution preview failed: ${err.message}`, 'error');
+      } finally {
+        if (requestId === mainPreviewRequestId) {
+          if (rendered) {
+            if (!restorePreviewViewState(previousViewState)) {
+              fitMainCanvasToFrame();
+            }
+            updateHistogramOverlayVisibility();
+            scheduleAdjacentPrefetch();
+          } else {
+            histogramPanel.hidden = true;
+            updateZoomControls();
+          }
+        }
+        updateFolderActions();
+      }
+      return rendered;
+    }
+
+    function createComparePane(mode) {
+      const pane = document.createElement('div');
+      pane.className = 'compare-pane';
+      pane.dataset.mode = mode;
+
+      const title = document.createElement('div');
+      title.className = 'compare-pane-title';
+      title.textContent = getPreviewModeLabel(mode);
+
+      const canvas = document.createElement('canvas');
+      canvas.width = 1;
+      canvas.height = 1;
+      canvas.hidden = true;
+
+      const status = document.createElement('div');
+      status.className = 'compare-pane-status';
+      status.textContent = 'Loading';
+
+      pane.append(canvas, title, status);
+      return { pane, canvas, status };
+    }
+
+    async function renderPreviewModeToCanvas(file, canvas, requestId, mode, resolution) {
+      if (resolution === 'full') {
+        return renderFullResolutionMode(file, canvas, requestId, mode);
+      }
+      if (isRawFile(file)) {
+        return renderRawLowResolutionPreview(file, canvas, requestId, mode);
+      }
+      if (isBrowserImageFile(file)) {
+        if (mode !== 'Color') {
+          throw new Error('CFA/B&W preview modes are only available for RAW files.');
+        }
+        return renderBrowserImageLowResolutionPreview(file, canvas, requestId);
+      }
+      throw new Error('Preview unsupported');
+    }
+
+    async function showComparePreview(file = selectedFile, resolution = mainPreviewResolution === 'full' ? 'full' : 'low') {
+      if (!file) return false;
+
+      const modes = getCompareModes();
+      const previousViewState = capturePreviewViewState();
+      const requestId = ++mainPreviewRequestId;
+      let renderedCount = 0;
+
+      mainPreviewResolution = resolution;
+      fullPreviewTitle.textContent = `${file.name} - Compare`;
+      fullResolutionStatus.textContent = `Rendering ${modes.length} ${resolution === 'full' ? 'full-resolution' : 'preview'} view${modes.length === 1 ? '' : 's'}...`;
+      viewerEmpty.hidden = true;
+      fullResolutionCanvas.hidden = true;
+      compareGrid.hidden = false;
+      compareGrid.innerHTML = '';
+
+      const panes = modes.map(mode => {
+        const pane = createComparePane(mode);
+        compareGrid.appendChild(pane.pane);
+        return { mode, ...pane };
+      });
+
+      try {
+        for (const item of panes) {
+          if (requestId !== mainPreviewRequestId) return false;
+          try {
+            item.status.textContent = 'Rendering';
+            const details = await renderPreviewModeToCanvas(file, item.canvas, requestId, item.mode, resolution);
+            if (!details || requestId !== mainPreviewRequestId) return false;
+            item.canvas.hidden = false;
+            item.status.textContent = details;
+            renderedCount++;
+            if (renderedCount === 1) {
+              if (!restorePreviewViewState(previousViewState)) {
+                fitMainCanvasToFrame();
+              }
+            }
+          } catch (err) {
+            item.status.textContent = 'Failed';
+            console.error(`Compare render failed for ${item.mode}:`, err);
+          }
+        }
+
+        if (!renderedCount) {
+          throw new Error('No compare views could be rendered.');
+        }
+        if (!restorePreviewViewState(previousViewState)) {
+          fitMainCanvasToFrame();
+        }
+        fullResolutionStatus.textContent = `${renderedCount} ${resolution === 'full' ? 'full-resolution' : 'preview'} compare view${renderedCount === 1 ? '' : 's'}`;
+        updateHistogramOverlayVisibility();
+        scheduleAdjacentPrefetch();
+        return true;
+      } catch (err) {
+        if (requestId !== mainPreviewRequestId) return false;
+        compareGrid.hidden = true;
+        compareGrid.innerHTML = '';
+        viewerEmpty.hidden = false;
+        viewerEmpty.textContent = 'Compare failed.';
+        fullResolutionStatus.textContent = 'Failed';
+        mainPreviewResolution = null;
+        updateZoomControls();
+        updateHistogramOverlayVisibility();
+        setStatus(`Compare failed: ${err.message}`, 'error');
+        return false;
+      } finally {
+        updateFolderActions();
+      }
+    }
+
+    function getCurrentPrefetchModes() {
+      return isCompareActive() ? getCompareModes() : [getPreviewMode()];
+    }
+
+    function getAdjacentEntriesForPrefetch() {
+      const selectedIndex = folderEntries.findIndex(item => item.id === selectedEntryId);
+      if (selectedIndex < 0) return [];
+      return [selectedIndex + 1, selectedIndex - 1]
+        .filter(index => index >= 0 && index < folderEntries.length)
+        .map(index => folderEntries[index]);
+    }
+
+    async function prefetchPreviewDataForFile(file, modes = getCurrentPrefetchModes()) {
+      if (!file || !isRawFile(file)) return;
+      const wantsCfa = modes.some(mode => isCfaPreviewMode(mode));
+      const wantsProcessed = wantsCfa || modes.some(mode => mode === 'Color' || mode === 'BW');
+      const tasks = [];
+      if (wantsProcessed) tasks.push(getCachedProcessedRGB(file, 'low'));
+      if (wantsCfa) {
+        tasks.push(getCachedRawPreviewInfo(file));
+        tasks.push(getCachedExposureTargets(file));
+      }
+      if (tasks.length) {
+        await Promise.allSettled(tasks);
+      }
+      trimRenderCache(selectedFile);
+    }
+
+    function scheduleAdjacentPrefetch() {
+      const generation = ++prefetchGeneration;
+      if (!folderEntries.length || !selectedEntryId) return;
+      const modes = getCurrentPrefetchModes();
+      const entries = getAdjacentEntriesForPrefetch();
+      if (!entries.length) return;
+
+      const run = async () => {
+        for (const entry of entries) {
+          if (generation !== prefetchGeneration) return;
+          await prefetchPreviewDataForFile(entry.file, modes);
+        }
+      };
+
+      if ('requestIdleCallback' in window) {
+        window.requestIdleCallback(() => run().catch(err => console.warn('Preview prefetch failed:', err)), { timeout: 1200 });
+      } else {
+        window.setTimeout(() => run().catch(err => console.warn('Preview prefetch failed:', err)), 250);
+      }
+    }
+
+    function handleFolderFiles(files) {
+      clearRenderCache();
+      prefetchGeneration++;
+      folderEntries = Array.from(files)
+        .filter(isSupportedImageFile)
+        .sort((a, b) => getRelativePath(a).localeCompare(getRelativePath(b), undefined, { numeric: true }))
+        .map((file, index) => ({
+          id: `file-${index}`,
+          file,
+          path: getRelativePath(file),
+          thumbState: 'idle',
+        }));
+
+      selectedEntryId = null;
+      folderSummary.textContent = folderEntries.length
+        ? `${folderEntries.length} RAW image${folderEntries.length === 1 ? '' : 's'} loaded from folder.`
+        : 'No RAW images found in that folder.';
+      renderFolderList();
+      setStatus(folderEntries.length ? 'Folder loaded. Use the filmstrip to browse RAW images.' : 'Folder loaded with no RAW images.', folderEntries.length ? 'success' : 'info');
+      if (folderEntries[0]) {
+        selectFolderEntry(folderEntries[0]);
+      }
+    }
+
+    // ---- CFA detection (same as before) ----
+    function detectCFAPattern(rawView, rawWidth, rawHeight, topMargin, leftMargin, visibleWidth, visibleHeight, demosaicRGB, demosaicW, demosaicH) {
+      const sampleW = Math.min(visibleWidth, 512);
+      const sampleH = Math.min(visibleHeight, 512);
+      const step = 1;
+
+      const phaseMeans = [0, 0, 0, 0];
+      const phaseCounts = [0, 0, 0, 0];
+
+      for (let y = 0; y < sampleH; y += step) {
+        for (let x = 0; x < sampleW; x += step) {
+          const ry = topMargin + y;
+          const rx = leftMargin + x;
+          if (ry >= rawHeight || rx >= rawWidth) continue;
+          const val = rawView[ry * rawWidth + rx];
+          const phaseIdx = ((x & 1) | ((y & 1) << 1));
+          phaseMeans[phaseIdx] += val;
+          phaseCounts[phaseIdx]++;
+        }
+      }
+
+      const avgs = phaseMeans.map((m, i) => phaseCounts[i] > 0 ? m / phaseCounts[i] : 0);
+      const sorted = [0,1,2,3].sort((a,b) => avgs[b] - avgs[a]);
+      const greenPhases = sorted.slice(0, 2);
+      const lowPhases = sorted.slice(2, 4);
+
+      function phaseToXY(idx) { return { x: idx & 1, y: idx >> 1 }; }
+
+      const patterns = [
+        { name:'RGGB', gPhases: [2,1] },
+        { name:'GRBG', gPhases: [0,3] },
+        { name:'GBRG', gPhases: [0,1] },
+        { name:'BGGR', gPhases: [2,3] },
+      ];
+
+      let detectedPattern = null;
+      for (const p of patterns) {
+        const gp0 = p.gPhases[0], gp1 = p.gPhases[1];
+        if ((greenPhases[0]===gp0 && greenPhases[1]===gp1) ||
+            (greenPhases[0]===gp1 && greenPhases[1]===gp0)) {
+          detectedPattern = p.name;
+          break;
+        }
+      }
+
+      if (!detectedPattern) {
+        return { pattern: null, greenPhases, lowPhases, avgGreen: (avgs[greenPhases[0]]+avgs[greenPhases[1]])/2, avgLow: (avgs[lowPhases[0]]+avgs[lowPhases[1]])/2 };
+      }
+
+      let lowPhaseColors = null;
+      if (demosaicRGB && demosaicW && demosaicH) {
+        const samples = lowPhases.map(phaseIdx => {
+          const xy = phaseToXY(phaseIdx);
+          let rSum = 0, bSum = 0, count = 0;
+          const startX = Math.min(xy.x * 4, demosaicW - 4);
+          const startY = Math.min(xy.y * 4, demosaicH - 4);
+          for (let dy = 0; dy < 4 && startY + dy < demosaicH; dy++) {
+            for (let dx = 0; dx < 4 && startX + dx < demosaicW; dx++) {
+              const idx = (startY + dy) * demosaicW + (startX + dx);
+              rSum += demosaicRGB[idx * 3 + 0];
+              bSum += demosaicRGB[idx * 3 + 2];
+              count++;
+            }
+          }
+          return { r: count > 0 ? rSum / count : 0, b: count > 0 ? bSum / count : 0 };
+        });
+
+        const ratio0 = samples[0].r / (samples[0].b || 1);
+        const ratio1 = samples[1].r / (samples[1].b || 1);
+        if (ratio0 > ratio1) {
+          lowPhaseColors = [lowPhases[0], lowPhases[1]];
+        } else {
+          lowPhaseColors = [lowPhases[1], lowPhases[0]];
+        }
+      }
+
+      return { pattern: detectedPattern, greenPhases, lowPhases, lowPhaseColors, avgGreen: (avgs[greenPhases[0]]+avgs[greenPhases[1]])/2, avgLow: (avgs[lowPhases[0]]+avgs[lowPhases[1]])/2 };
+    }
+
+    function rawSampleTo16Bit(value, blackLevel, subtractBlackEnabled) {
+      const black = Number.isFinite(blackLevel) ? blackLevel : 0;
+      let v = value;
+      if (subtractBlackEnabled && black > 0) v = Math.max(0, v - black);
+      return Math.max(0, Math.min(65535, Math.round(v)));
+    }
+
+    function parseTiffOrientation(buffer) {
+      if (!buffer || buffer.byteLength < 16) return 1;
+      const view = new DataView(buffer);
+      const byteOrder = view.getUint16(0, false);
+      const littleEndian = byteOrder === 0x4949;
+      if (!littleEndian && byteOrder !== 0x4d4d) return 1;
+      if (view.getUint16(2, littleEndian) !== 42) return 1;
+
+      const ifdOffset = view.getUint32(4, littleEndian);
+      if (ifdOffset <= 0 || ifdOffset + 2 > buffer.byteLength) return 1;
+
+      const entryCount = view.getUint16(ifdOffset, littleEndian);
+      const entriesStart = ifdOffset + 2;
+      for (let i = 0; i < entryCount; i++) {
+        const entry = entriesStart + i * 12;
+        if (entry + 12 > buffer.byteLength) break;
+        const tag = view.getUint16(entry, littleEndian);
+        if (tag !== 0x0112) continue;
+        const type = view.getUint16(entry + 2, littleEndian);
+        const count = view.getUint32(entry + 4, littleEndian);
+        if (type !== 3 || count < 1) return 1;
+        const orientation = view.getUint16(entry + 8, littleEndian);
+        return orientation >= 1 && orientation <= 8 ? orientation : 1;
+      }
+
+      return 1;
+    }
+
+    function isQuarterTurnOrientation(orientation) {
+      return orientation >= 5 && orientation <= 8;
+    }
+
+    function getSensorVisibleSize(meta, orientation) {
+      const rawWidth = meta.raw_width;
+      const rawHeight = meta.raw_height;
+      const topMargin = meta.top_margin || 0;
+      const leftMargin = meta.left_margin || 0;
+      const maxSensorWidth = Math.max(0, rawWidth - leftMargin);
+      const maxSensorHeight = Math.max(0, rawHeight - topMargin);
+      const dimensionsLookRotated =
+        meta.height > maxSensorHeight &&
+        meta.height <= maxSensorWidth &&
+        meta.width <= maxSensorHeight;
+
+      let width = meta.width;
+      let height = meta.height;
+      if (isQuarterTurnOrientation(orientation) || dimensionsLookRotated) {
+        width = meta.height;
+        height = meta.width;
+      }
+
+      return {
+        width: Math.min(width, maxSensorWidth),
+        height: Math.min(height, maxSensorHeight),
+      };
+    }
+
+    function orientMonoImage(data, width, height, orientation) {
+      if (!data || orientation === 1) {
+        return { data, width, height };
+      }
+
+      const outW = isQuarterTurnOrientation(orientation) ? height : width;
+      const outH = isQuarterTurnOrientation(orientation) ? width : height;
+      const output = new data.constructor(outW * outH);
+
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          let dx = x;
+          let dy = y;
+
+          switch (orientation) {
+            case 2:
+              dx = width - 1 - x;
+              dy = y;
+              break;
+            case 3:
+              dx = width - 1 - x;
+              dy = height - 1 - y;
+              break;
+            case 4:
+              dx = x;
+              dy = height - 1 - y;
+              break;
+            case 5:
+              dx = y;
+              dy = x;
+              break;
+            case 6:
+              dx = height - 1 - y;
+              dy = x;
+              break;
+            case 7:
+              dx = height - 1 - y;
+              dy = width - 1 - x;
+              break;
+            case 8:
+              dx = y;
+              dy = width - 1 - x;
+              break;
+          }
+
+          output[dy * outW + dx] = data[y * width + x];
+        }
+      }
+
+      return { data: output, width: outW, height: outH };
+    }
+
+    function extractCFAChannel(rawView, rawWidth, rawHeight, topMargin, leftMargin, visibleWidth, visibleHeight, cfaPattern, channel, blackLevel) {
+      if (!cfaPattern || !BAYER_PHASES[cfaPattern]) {
+        throw new Error(`Unsupported CFA pattern (${cfaPattern}).`);
+      }
+
+      const phase = BAYER_PHASES[cfaPattern][channel];
+      if (!phase) {
+        throw new Error(`Channel "${channel}" not found in pattern "${cfaPattern}"`);
+      }
+
+      const outW = phase.x < visibleWidth ? Math.floor((visibleWidth - 1 - phase.x) / 2) + 1 : 0;
+      const outH = phase.y < visibleHeight ? Math.floor((visibleHeight - 1 - phase.y) / 2) + 1 : 0;
+      const output = new Uint16Array(outW * outH);
+      let sampleIdx = 0;
+
+      for (let y = phase.y; y < visibleHeight; y += 2) {
+        for (let x = phase.x; x < visibleWidth; x += 2) {
+          const rawY = topMargin + y;
+          const rawX = leftMargin + x;
+          if (rawY < rawHeight && rawX < rawWidth) {
+            const value = rawView[rawY * rawWidth + rawX];
+            output[sampleIdx++] = rawSampleTo16Bit(value, blackLevel, SUBTRACT_BLACK_LEVEL);
+          }
+        }
+      }
+
+      return { data: output, width: outW, height: outH, count: sampleIdx };
+    }
+
+    function buildPhaseColorMap(cfaPattern) {
+      const phases = BAYER_PHASES[cfaPattern];
+      const map = {};
+      for (const [channel, phase] of Object.entries(phases)) {
+        map[`${phase.x},${phase.y}`] = channel;
+      }
+      return map;
+    }
+
+    function buildDemosaicPreview(rawView, rawWidth, rawHeight, topMargin, leftMargin, visibleWidth, visibleHeight, cfaPattern, subtractBlackEnabled, blackLevel) {
+      const phaseToChannel = buildPhaseColorMap(cfaPattern);
+      const phases = BAYER_PHASES[cfaPattern];
+      const out = new Uint16Array(visibleWidth * visibleHeight * 3);
+
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const sample = (rawX, rawY) => {
+        const rx = clamp(rawX, leftMargin, leftMargin + visibleWidth - 1);
+        const ry = clamp(rawY, topMargin, topMargin + visibleHeight - 1);
+        const value = rawView[ry * rawWidth + rx] || 0;
+        return rawSampleTo16Bit(value, blackLevel, subtractBlackEnabled);
+      };
+      const avg = (...vals) => Math.round(vals.reduce((a, b) => a + b, 0) / vals.length);
+
+      for (let y = 0; y < visibleHeight; y++) {
+        const rawY = topMargin + y;
+        const phaseY = y & 1;
+        for (let x = 0; x < visibleWidth; x++) {
+          const rawX = leftMargin + x;
+          const phaseX = x & 1;
+          const phaseKey = `${phaseX},${phaseY}`;
+          const channel = phaseToChannel[phaseKey];
+          const p = (y * visibleWidth + x) * 3;
+
+          let r = 0, g = 0, b = 0;
+
+          if (channel === 'R') {
+            r = sample(rawX, rawY);
+            g = avg(sample(rawX - 1, rawY), sample(rawX + 1, rawY), sample(rawX, rawY - 1), sample(rawX, rawY + 1));
+            b = avg(sample(rawX - 1, rawY - 1), sample(rawX + 1, rawY - 1), sample(rawX - 1, rawY + 1), sample(rawX + 1, rawY + 1));
+          } else if (channel === 'B') {
+            b = sample(rawX, rawY);
+            g = avg(sample(rawX - 1, rawY), sample(rawX + 1, rawY), sample(rawX, rawY - 1), sample(rawX, rawY + 1));
+            r = avg(sample(rawX - 1, rawY - 1), sample(rawX + 1, rawY - 1), sample(rawX - 1, rawY + 1), sample(rawX + 1, rawY + 1));
+          } else {
+            g = sample(rawX, rawY);
+            const gOnRedRow = phaseY === phases.R.y;
+            if (gOnRedRow) {
+              r = avg(sample(rawX - 1, rawY), sample(rawX + 1, rawY));
+              b = avg(sample(rawX, rawY - 1), sample(rawX, rawY + 1));
+            } else {
+              r = avg(sample(rawX, rawY - 1), sample(rawX, rawY + 1));
+              b = avg(sample(rawX - 1, rawY), sample(rawX + 1, rawY));
+            }
+          }
+
+          out[p] = r;
+          out[p + 1] = g;
+          out[p + 2] = b;
+        }
+      }
+
+      return out;
+    }
+
+    function rgbToGrayscale8(rgbaData, w, h) {
+      const gray = new Uint8Array(w * h);
+      for (let i = 0; i < w * h; i++) {
+        const r = rgbaData[i * 3 + 0];
+        const g = rgbaData[i * 3 + 1];
+        const b = rgbaData[i * 3 + 2];
+        gray[i] = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+      }
+      return gray;
+    }
+
+    function expand8To16(data8) {
+      const out = new Uint16Array(data8.length);
+      for (let i = 0; i < data8.length; i++) out[i] = data8[i] * 257;
+      return out;
+    }
+
+    function percentileFromSorted(sorted, p) {
+      if (!sorted.length) return 0;
+      const idx = Math.max(0, Math.min(sorted.length - 1, Math.round((sorted.length - 1) * p)));
+      return sorted[idx];
+    }
+
+    function exposureStatsFromMono16(data, maxSamples = 250000) {
+      if (!data || !data.length) return null;
+      const stride = Math.max(1, Math.floor(data.length / maxSamples));
+      const samples = [];
+      for (let i = 0; i < data.length; i += stride) {
+        samples.push(data[i]);
+      }
+      samples.sort((a, b) => a - b);
+      return {
+        p50: percentileFromSorted(samples, 0.50),
+        p90: percentileFromSorted(samples, 0.90),
+      };
+    }
+
+    function exposureStatsFromRGB8Channel(rgb, channelIndex, maxSamples = 250000) {
+      if (!rgb || rgb.length < 3) return null;
+      const pixels = Math.floor(rgb.length / 3);
+      const stride = Math.max(1, Math.floor(pixels / maxSamples));
+      const samples = [];
+      for (let i = 0; i < pixels; i += stride) {
+        samples.push((rgb[i * 3 + channelIndex] || 0) * 257);
+      }
+      samples.sort((a, b) => a - b);
+      return {
+        p50: percentileFromSorted(samples, 0.50),
+        p90: percentileFromSorted(samples, 0.90),
+      };
+    }
+
+    function colorChannelExposureTargetsFromRGB8(rgb) {
+      const red = exposureStatsFromRGB8Channel(rgb, 0);
+      const green = exposureStatsFromRGB8Channel(rgb, 1);
+      const blue = exposureStatsFromRGB8Channel(rgb, 2);
+      return { R: red, G1: green, B: blue };
+    }
+
+    function getCFAColorChannelLabel(channel) {
+      if (channel === 'R') return 'red channel';
+      if (channel === 'B') return 'blue channel';
+      return 'green channel';
+    }
+
+    function getCFAExposureTarget(targets, channel) {
+      return targets?.[channel] || null;
+    }
+
+    function matchMonoExposureToTargetChannel(data, targetStats) {
+      const sourceStats = exposureStatsFromMono16(data);
+      if (!data || !targetStats || !sourceStats) {
+        return { data, sourceStats, targetStats: null, scale: 1 };
+      }
+
+      const sourceAnchor = sourceStats.p90 > 0 ? sourceStats.p90 : sourceStats.p50;
+      const targetAnchor = targetStats.p90 > 0 ? targetStats.p90 : targetStats.p50;
+      if (!sourceAnchor || !targetAnchor) {
+        return { data, sourceStats, targetStats, scale: 1 };
+      }
+
+      const scale = targetAnchor / sourceAnchor;
+      return {
+        data: scaleUint16(data, scale),
+        sourceStats,
+        targetStats,
+        scale,
+      };
+    }
+
+    function processedImageToRGB8(image) {
+      if (!image || !image.data || !image.width || !image.height || image.colors < 3) return null;
+
+      const totalPixels = image.width * image.height;
+      const output = new Uint8Array(totalPixels * 3);
+      const data = image.data;
+      const colors = image.colors;
+
+      if (image.bits === 16) {
+        const src = data instanceof Uint16Array
+          ? data
+          : new Uint16Array(data.buffer, data.byteOffset, Math.floor(data.byteLength / 2));
+        for (let i = 0; i < totalPixels; i++) {
+          const s = i * colors;
+          const d = i * 3;
+          output[d + 0] = Math.min(255, Math.round(src[s + 0] / 257));
+          output[d + 1] = Math.min(255, Math.round(src[s + 1] / 257));
+          output[d + 2] = Math.min(255, Math.round(src[s + 2] / 257));
+        }
+      } else {
+        for (let i = 0; i < totalPixels; i++) {
+          const s = i * colors;
+          const d = i * 3;
+          output[d + 0] = data[s + 0];
+          output[d + 1] = data[s + 1];
+          output[d + 2] = data[s + 2];
+        }
+      }
+
+      return output;
+    }
+
+    async function getColorChannelExposureTargetsForBuffer(buffer) {
+      const DirectLibRaw = await getDirectLibRawModule();
+      const raw = new DirectLibRaw.LibRaw();
+      try {
+        raw.open(buffer, {
+          outputColor: 1,
+          outputBps: 8,
+          halfSize: 1,
+          noInterpolation: false,
+          useCameraWb: 1,
+          noAutoBright: true,
+        });
+        const image = raw.imageData();
+        const rgb = processedImageToRGB8(image);
+        return colorChannelExposureTargetsFromRGB8(rgb);
+      } finally {
+        if (typeof raw.delete === 'function') raw.delete();
+      }
+    }
+
+    function drawPreview(canvas, data, w, h, isRGB, maxOverride = null, gamma = 2.2) {
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.createImageData(w, h);
+
+      const toneMap16 = (v, maxVal) => {
+        const normalized = Math.min(1, Math.max(0, v / maxVal));
+        return Math.pow(normalized, 1 / gamma) * 255;
+      };
+
+      if (isRGB) {
+        let maxVal = maxOverride;
+        if (!Number.isFinite(maxVal) || maxVal <= 0) {
+          maxVal = 0;
+          for (let i = 0; i < data.length; i++) {
+            if (data[i] > maxVal) maxVal = data[i];
+          }
+          maxVal = maxVal || 1;
+        }
+        for (let i = 0; i < w * h; i++) {
+          const p = i * 4;
+          imgData.data[p + 0] = toneMap16(data[i * 3 + 0], maxVal);
+          imgData.data[p + 1] = toneMap16(data[i * 3 + 1], maxVal);
+          imgData.data[p + 2] = toneMap16(data[i * 3 + 2], maxVal);
+          imgData.data[p + 3] = 255;
+        }
+      } else {
+        let maxVal = maxOverride;
+        if (!Number.isFinite(maxVal) || maxVal <= 0) {
+          maxVal = 0;
+          for (let i = 0; i < data.length; i++) {
+            if (data[i] > maxVal) maxVal = data[i];
+          }
+          maxVal = maxVal || 1;
+        }
+        for (let i = 0; i < w * h; i++) {
+          const s = toneMap16(data[i], maxVal);
+          const p = i * 4;
+          imgData.data[p] = s;
+          imgData.data[p + 1] = s;
+          imgData.data[p + 2] = s;
+          imgData.data[p + 3] = 255;
+        }
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function drawPreviewRGB8(canvas, data, w, h) {
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.createImageData(w, h);
+
+      for (let i = 0; i < w * h; i++) {
+        const p = i * 4;
+        const s = i * 3;
+        imgData.data[p + 0] = data[s + 0];
+        imgData.data[p + 1] = data[s + 1];
+        imgData.data[p + 2] = data[s + 2];
+        imgData.data[p + 3] = 255;
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function drawPreviewGray8(canvas, data, w, h) {
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      const imgData = ctx.createImageData(w, h);
+
+      for (let i = 0; i < w * h; i++) {
+        const p = i * 4;
+        const v = data[i];
+        imgData.data[p + 0] = v;
+        imgData.data[p + 1] = v;
+        imgData.data[p + 2] = v;
+        imgData.data[p + 3] = 255;
+      }
+
+      ctx.putImageData(imgData, 0, 0);
+    }
+
+    function getExportData(result) {
+      const scale = getGlobalExposureScale();
+      if (!result || result.isRGB || result.applyGlobalExposure === false) return result?.data || null;
+      return scaleUint16(result.data, scale);
+    }
+
+    function getCurrentExportMode() {
+      return getPreviewMode();
+    }
+
+    function canExportTiffMode(mode = getCurrentExportMode()) {
+      return mode !== 'Color';
+    }
+
+    function scheduleMainPreviewExposureRefresh() {
+      const needsRefresh = selectedFile && isRawFile(selectedFile);
+      if (!needsRefresh || !hasVisiblePreviewImage()) return;
+      clearTimeout(mainExposureRefreshTimer);
+      mainExposureRefreshTimer = setTimeout(async () => {
+        if (!selectedFile || !isRawFile(selectedFile) || !hasVisiblePreviewImage()) return;
+        try {
+          if (isCompareActive()) {
+            await showComparePreview(selectedFile, mainPreviewResolution === 'full' ? 'full' : 'low');
+          } else if (mainPreviewResolution === 'full') {
+            await showFullResolutionPreview(selectedFile);
+          } else {
+            await showLowResolutionPreview(selectedFile);
+          }
+        } catch (err) {
+          setStatus(`Preview exposure update failed: ${err.message}`, 'error');
+        }
+      }, 160);
+    }
+
+    async function refreshCurrentPreviewForControls() {
+      if (!selectedFile) {
+        updateZoomControls();
+        return;
+      }
+      const resolution = mainPreviewResolution === 'full' ? 'full' : 'low';
+      if (isCompareActive()) {
+        await showComparePreview(selectedFile, resolution);
+      } else if (resolution === 'full') {
+        await showFullResolutionPreview(selectedFile);
+      } else {
+        await showLowResolutionPreview(selectedFile);
+      }
+    }
+
+    function shouldIgnoreGlobalShortcut(target) {
+      if (!target) return false;
+      if (target.isContentEditable) return true;
+      return Boolean(target.closest?.('input, textarea, select, button'));
+    }
+
+    function isPreviewGestureTarget(target) {
+      return !target?.closest?.('.preview-overlay-controls, #metadata, .histogram-overlay');
+    }
+
+    function normalizeWheelDelta(value, mode, pageSize) {
+      if (mode === WheelEvent.DOM_DELTA_LINE) return value * 16;
+      if (mode === WheelEvent.DOM_DELTA_PAGE) return value * pageSize;
+      return value;
+    }
+
+    function panPreviewBy(deltaX, deltaY) {
+      if (!hasVisiblePreviewImage()) return false;
+      previewPanX -= deltaX;
+      previewPanY -= deltaY;
+      schedulePreviewTransformUpdate();
+      return true;
+    }
+
+    function panPreviewTo(panX, panY) {
+      if (!hasVisiblePreviewImage()) return false;
+      previewPanX = panX;
+      previewPanY = panY;
+      schedulePreviewTransformUpdate();
+      return true;
+    }
+
+    function getPointerPoint(event) {
+      return { x: event.clientX, y: event.clientY };
+    }
+
+    function getPointerDistance(a, b) {
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    }
+
+    function getPointerMidpoint(a, b) {
+      return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    }
+
+    function getPreviewFramePoint(point, surface = getPrimaryPreviewSurface()) {
+      const frameRect = surface.frame.getBoundingClientRect();
+      return {
+        x: point.x - frameRect.left - frameRect.width / 2,
+        y: point.y - frameRect.top - frameRect.height / 2,
+      };
+    }
+
+    function beginPreviewDrag(point) {
+      previewDragStart = {
+        x: point.x,
+        y: point.y,
+        panX: previewPanX,
+        panY: previewPanY,
+      };
+      previewPinchStart = null;
+      mainPreviewFrame.classList.add('is-panning');
+    }
+
+    function beginPreviewPinch(surface = getPrimaryPreviewSurface()) {
+      const points = Array.from(activePreviewPointers.values());
+      if (points.length < 2 || !hasVisiblePreviewImage()) return;
+      const center = getPointerMidpoint(points[0], points[1]);
+      const framePoint = getPreviewFramePoint(center, surface);
+      const metrics = getPreviewFrameMetrics(surface);
+      const pan = getSurfacePan(surface, metrics);
+      previewPinchStart = {
+        surface,
+        distance: Math.max(1, getPointerDistance(points[0], points[1])),
+        zoom: previewZoom,
+        imageX: metrics.displayW ? (framePoint.x - pan.x) / metrics.displayW : 0,
+        imageY: metrics.displayH ? (framePoint.y - pan.y) / metrics.displayH : 0,
+      };
+      previewDragStart = null;
+      mainPreviewFrame.classList.add('is-panning');
+    }
+
+    function updatePreviewPinch() {
+      const points = Array.from(activePreviewPointers.values());
+      if (points.length < 2 || !previewPinchStart) return;
+      const surface = previewPinchStart.surface || getPrimaryPreviewSurface();
+      const distance = Math.max(1, getPointerDistance(points[0], points[1]));
+      const center = getPointerMidpoint(points[0], points[1]);
+      const framePoint = getPreviewFramePoint(center, surface);
+      const zoomFactor = Math.pow(distance / previewPinchStart.distance, PINCH_ZOOM_SENSITIVITY);
+      previewZoom = clampPreviewZoom(previewPinchStart.zoom * zoomFactor);
+      const metrics = getPreviewFrameMetrics(surface);
+      setPreviewPanFromSurface(
+        surface,
+        framePoint.x - previewPinchStart.imageX * metrics.displayW,
+        framePoint.y - previewPinchStart.imageY * metrics.displayH,
+        metrics
+      );
+      schedulePreviewTransformUpdate();
+    }
+
+    function finishPreviewPointer(pointerId) {
+      activePreviewPointers.delete(pointerId);
+      previewPinchStart = null;
+      if (activePreviewPointers.size === 1) {
+        beginPreviewDrag(Array.from(activePreviewPointers.values())[0]);
+      } else if (activePreviewPointers.size === 0) {
+        previewDragStart = null;
+        mainPreviewFrame.classList.remove('is-panning');
+      }
+    }
+
+    function writeSimpleTIFF(data, width, height) {
+      const dataLen = data.length * 2;
+      const numEntries = 10;
+      const dataOffset = 8 + 2 + 12 * numEntries + 4;
+      const totalSize = dataOffset + dataLen;
+
+      const buf = new ArrayBuffer(totalSize);
+      const view = new DataView(buf);
+
+      view.setUint16(0, 0x4949, true);
+      view.setUint16(2, 42, true);
+      view.setUint32(4, 8, true);
+
+      const ifdOffset = 8;
+      view.setUint16(ifdOffset, numEntries, true);
+
+      const entries = [
+        { tag: 256, type: 4, count: 1, val: width },
+        { tag: 257, type: 4, count: 1, val: height },
+        { tag: 258, type: 3, count: 1, val: 16 },
+        { tag: 259, type: 3, count: 1, val: 1 },
+        { tag: 262, type: 3, count: 1, val: 1 },
+        { tag: 273, type: 4, count: 1, val: dataOffset },
+        { tag: 277, type: 3, count: 1, val: 1 },
+        { tag: 278, type: 4, count: 1, val: height },
+        { tag: 279, type: 4, count: 1, val: dataLen },
+        { tag: 284, type: 3, count: 1, val: 1 },
+      ];
+
+      let pos = ifdOffset + 2;
+      for (const e of entries) {
+        view.setUint16(pos, e.tag, true); pos += 2;
+        view.setUint16(pos, e.type, true); pos += 2;
+        view.setUint32(pos, e.count, true); pos += 4;
+        if (e.type === 3 && e.count === 1) {
+          view.setUint16(pos, e.val, true);
+          view.setUint16(pos + 2, 0, true);
+        } else {
+          view.setUint32(pos, e.val, true);
+        }
+        pos += 4;
+      }
+      view.setUint32(pos, 0, true);
+
+      for (let i = 0; i < data.length; i++) {
+        view.setUint16(dataOffset + i * 2, data[i], true);
+      }
+
+      return new Blob([buf], { type: 'image/tiff' });
+    }
+
+    function normalizeCFAPattern(pattern, meta = rawMetadata) {
+      if (!pattern) return null;
+      if (typeof pattern === 'number') return filtersToPattern(pattern, meta?.camera_make);
+      if (typeof pattern !== 'string') return null;
+      const normalized = pattern.toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (BAYER_PHASES[normalized]) return normalized;
+      const compact = normalized.slice(0, 4);
+      return BAYER_PHASES[compact] ? compact : null;
+    }
+
+    function updateGlobalExportButtons() {
+      const rawReady = Boolean(selectedFile && isRawFile(selectedFile) && rawBuffer);
+      const exportModes = getSelectedExportModes();
+      const tiffModes = exportModes.filter(canExportTiffMode);
+      downloadPreview.disabled = !rawReady || exportModes.length === 0;
+      downloadWebp.disabled = !rawReady || exportModes.length === 0;
+      downloadTiff.disabled = !rawReady || tiffModes.length === 0;
+      downloadComparePng.disabled = !rawReady || exportModes.length < 2;
+      downloadCompareWebp.disabled = !rawReady || exportModes.length < 2;
+    }
+
+    // ---- Main processing ----
+    async function processRaw({ mode = getCurrentExportMode() } = {}) {
+      if (processingPromise) return processingPromise;
+      processingPromise = runRawProcessing(mode).finally(() => {
+        processingPromise = null;
+      });
+      return processingPromise;
+    }
+
+    async function runRawProcessing(mode = getCurrentExportMode()) {
+      if (!libraw || !rawBuffer || !selectedFile) {
+        setStatus('Please select a RAW file first.', 'error');
+        return false;
+      }
+      if (!CHANNELS.some(channel => channel.id === mode)) {
+        setStatus(`Cannot export unsupported preview mode: ${mode}`, 'error');
+        return false;
+      }
+
+      setStatus(`Processing ${getPreviewModeLabel(mode)} from ${selectedFile.name}...`, 'info');
+      downloadPreview.disabled = true;
+      downloadWebp.disabled = true;
+      downloadTiff.disabled = true;
+      downloadComparePng.disabled = true;
+      downloadCompareWebp.disabled = true;
+
+      try {
+        // Use a fresh LibRaw instance per run so previous unpack/dcraw calls
+        // don't poison rawImageData() on subsequent opens.
+        const libraw = new LibRaw();
+        window.__runtimeLibraw = libraw;
+        // Open and unpack
+        await libraw.open(rawBuffer, {
+          noInterpolation: true,
+          outputColor: 0,
+          outputBps: 16
+        });
+
+        // Get raw Bayer data.
+        const rawImg = await libraw.rawImageData();
+        if (!rawImg || !rawImg.length) {
+          throw new Error('Failed to get raw image data');
+        }
+        const rawView = new Uint16Array(rawImg.buffer, rawImg.byteOffset, rawImg.length / 2);
+
+        const meta = await libraw.metadata(true);
+        meta.orientation = parseTiffOrientation(rawBuffer);
+        rawMetadata = meta;
+        showMetadata(meta);
+
+        const rawWidth = meta.raw_width;
+        const rawHeight = meta.raw_height;
+        const topMargin = meta.top_margin || 0;
+        const leftMargin = meta.left_margin || 0;
+        const visibleWidth = meta.width;
+        const visibleHeight = meta.height;
+        const sensorVisible = getSensorVisibleSize(meta, meta.orientation);
+        const sensorVisibleWidth = sensorVisible.width;
+        const sensorVisibleHeight = sensorVisible.height;
+        const blackLevel = meta.color_data?.black || 0;
+        const whiteLevel = meta.color_data?.maximum || 0;
+
+        try {
+          cfaPatternName = normalizeCFAPattern(await libraw.cfaPattern());
+        } catch {
+          cfaPatternName = null;
+        }
+
+        if (!cfaPatternName && meta.filters !== undefined) {
+          cfaPatternName = filtersToPattern(meta.filters, meta.camera_make);
+        }
+
+        if (!cfaPatternName) {
+          detectedInfo = detectCFAPattern(rawView, rawWidth, rawHeight, topMargin, leftMargin, sensorVisibleWidth, sensorVisibleHeight, demosaicRGB, demosaicW, demosaicH);
+          cfaPatternName = detectedInfo?.pattern || null;
+        }
+
+        if (!cfaPatternName || !BAYER_PHASES[cfaPatternName]) {
+          throw new Error(`Could not determine CFA pattern. filters=${meta.filters || 'unknown'}. Only standard Bayer supported.`);
+        }
+        showMetadata(meta);
+
+        // Use LibRaw's processed image output for Color/B&W so color handling
+        // stays on the same path as dcraw_make_mem_image().
+        const DirectLibRaw = await getDirectLibRawModule();
+        const colorLibraw = new DirectLibRaw.LibRaw();
+        window.__runtimeColorLibraw = colorLibraw;
+        colorLibraw.open(rawBuffer, {
+          outputColor: 1,
+          outputBps: 8,
+          halfSize: 1,
+          noInterpolation: false,
+          useCameraWb: 1,
+          noAutoBright: true,
+        });
+        const processedColor = colorLibraw.imageData();
+        normalizedColorRGB = processedImageToRGB8(processedColor);
+        if (!normalizedColorRGB) {
+          throw new Error('Failed to get LibRaw processed color data');
+        }
+        demosaicW = processedColor.width;
+        demosaicH = processedColor.height;
+        demosaicRGB = normalizedColorRGB;
+        const colorChannelTargets = colorChannelExposureTargetsFromRGB8(normalizedColorRGB);
+        const channel = CHANNELS.find(item => item.id === mode);
+        results[mode] = processChannel(channel, rawView, rawWidth, rawHeight, topMargin, leftMargin, sensorVisibleWidth, sensorVisibleHeight, visibleWidth, visibleHeight, cfaPatternName, blackLevel, whiteLevel, meta, colorChannelTargets);
+
+        setStatus(`Done. ${getPreviewModeLabel(mode)} export is ready.`, 'success');
+        updateGlobalExportButtons();
+        return true;
+
+      } catch (err) {
+        setStatus(`Error: ${err.message}`, 'error');
+        console.error(err);
+        return false;
+      } finally {
+        updateGlobalExportButtons();
+      }
+    }
+
+    function processChannel(ch, rawView, rawWidth, rawHeight, topMargin, leftMargin, sensorVisibleWidth, sensorVisibleHeight, visibleWidth, visibleHeight, cfaPattern, blackLevel, whiteLevel, meta, colorChannelTargets) {
+      let result;
+
+      if (ch.id === 'Color') {
+        result = {
+          data: normalizedColorRGB,
+          width: demosaicW,
+          height: demosaicH,
+          channelLabel: ch.label,
+          isRGB: true,
+          previewType: 'rgb8',
+          blackLevel: 0,
+          subtractBlack: false,
+          metadata: {
+            sourceFile: getSelectedFileName(),
+            cameraMake: meta.camera_make || '',
+            cameraModel: meta.camera_model || '',
+            channel: `Color (${cfaPatternName})`,
+            cfaPattern: cfaPatternName,
+            rawWidth, rawHeight, visibleWidth, visibleHeight,
+            outputWidth: demosaicW, outputHeight: demosaicH,
+            blackLevelApplied: false, blackLevel: 0, whiteLevel,
+            processing: ['open', 'unpack', 'demosaic', 'processed_rgb_output']
+          }
+        };
+
+        return result;
+
+      } else if (ch.id === 'BW') {
+        const gray8 = rgbToGrayscale8(demosaicRGB, demosaicW, demosaicH);
+        const gray16 = expand8To16(gray8);
+
+        result = {
+          data: gray16,
+          width: demosaicW,
+          height: demosaicH,
+          channelLabel: ch.label,
+          isRGB: false,
+          previewType: 'gray8',
+          previewData: gray8,
+          blackLevel: 0,
+          subtractBlack: false,
+          metadata: {
+            sourceFile: getSelectedFileName(),
+            cameraMake: meta.camera_make || '',
+            cameraModel: meta.camera_model || '',
+            channel: `B&W (${cfaPatternName})`,
+            cfaPattern: cfaPatternName,
+            rawWidth, rawHeight, visibleWidth, visibleHeight,
+            outputWidth: demosaicW, outputHeight: demosaicH,
+            blackLevelApplied: false, blackLevel: 0, whiteLevel,
+            processing: ['open', 'unpack', 'demosaic', 'processed_rgb_output', 'grayscale_convert']
+          }
+        };
+
+        return result;
+
+      } else {
+        // CFA channels: R, G, B
+        const orientation = meta.orientation || 1;
+        const extracted = extractCFAChannel(rawView, rawWidth, rawHeight, topMargin, leftMargin, sensorVisibleWidth, sensorVisibleHeight, cfaPattern, ch.id, blackLevel);
+        const oriented = orientMonoImage(extracted.data, extracted.width, extracted.height, orientation);
+        const exposureMatched = matchMonoExposureToTargetChannel(oriented.data, getCFAExposureTarget(colorChannelTargets, ch.id));
+        const chResult = { data: exposureMatched.data, width: oriented.width, height: oriented.height };
+        const processing = ['open', 'unpack', 'cfa_extract', 'black_subtract'];
+        if (orientation !== 1) processing.push('orient');
+        if (exposureMatched.targetStats) processing.push('color_channel_exposure_match');
+
+        result = {
+          data: chResult.data,
+          width: chResult.width,
+          height: chResult.height,
+          channelLabel: ch.label,
+          isRGB: false,
+          previewType: 'mono16',
+          previewGamma: 1,
+          applyGlobalExposure: true,
+          blackLevel,
+          subtractBlack: SUBTRACT_BLACK_LEVEL,
+          metadata: {
+            sourceFile: getSelectedFileName(),
+            cameraMake: meta.camera_make || '',
+            cameraModel: meta.camera_model || '',
+            channel: `${ch.label} CFA (${cfaPatternName})`,
+            cfaPattern: cfaPatternName,
+            rawWidth, rawHeight, visibleWidth, visibleHeight,
+            sensorVisibleWidth, sensorVisibleHeight,
+            outputWidth: chResult.width, outputHeight: chResult.height,
+            blackLevelApplied: SUBTRACT_BLACK_LEVEL,
+            blackLevel, whiteLevel,
+            orientation,
+            exposureMatchedTo: getCFAColorChannelLabel(ch.id),
+            exposureScale: exposureMatched.scale,
+            sourceExposure: exposureMatched.sourceStats,
+            targetExposure: exposureMatched.targetStats,
+            processing
+          }
+        };
+
+        return result;
+      }
+    }
+
+    function filtersToPattern(filters, cameraMake) {
+      const value = Number(filters) >>> 0;
+      if (value) {
+        const colorAt = (row, col) => {
+          const shift = ((((row << 1) & 14) | (col & 1)) << 1);
+          return (value >>> shift) & 3;
+        };
+        const colorChar = (code) => code === 0 ? 'R' : code === 2 ? 'B' : 'G';
+        const pattern = `${colorChar(colorAt(0, 0))}${colorChar(colorAt(0, 1))}${colorChar(colorAt(1, 0))}${colorChar(colorAt(1, 1))}`;
+        if (BAYER_PHASES[pattern]) return pattern;
+      }
+
+      const make = (cameraMake || '').toLowerCase();
+      if (make.includes('canon')) {
+        return { 1:'RGGB', 2:'GRBG', 3:'GBRG', 4:'BGGR' }[filters & 0xFF] || null;
+      }
+      if (make.includes('nikon') || make.includes('fuji') || make.includes('fujifilm') || make.includes('panasonic') || make.includes('olympus') || make.includes('pentax')) {
+        return { 4:'BGGR', 6:'GRBG', 8:'GBRG' }[filters] || null;
+      }
+      const type = (filters >> 2) & 3;
+      return ['RGGB','GRBG','GBRG','BGGR'][type] || null;
+    }
+
+    // ---- Export handlers ----
+    function getFileBase() {
+      return selectedFile?.name.replace(/\.[^.]+$/, '') || 'raw';
+    }
+
+    function getExportModeSuffix(mode) {
+      return mode === 'G1' ? 'G' : mode;
+    }
+
+    function getExportFileStem(mode = getCurrentExportMode(), extra = '') {
+      const modeSuffix = mode ? `_${getExportModeSuffix(mode)}` : '';
+      return `${getFileBase()}${modeSuffix}${extra}`;
+    }
+
+    async function ensureProcessedForExport(mode = getCurrentExportMode()) {
+      if (!selectedFile || !isRawFile(selectedFile) || !rawBuffer) {
+        setStatus('Select a RAW file before exporting.', 'error');
+        return false;
+      }
+      if (results[mode]) {
+        return true;
+      }
+      if (processingPromise) {
+        await processingPromise;
+        if (results[mode]) return true;
+      }
+      return processRaw({ mode });
+    }
+
+    function downloadBlob(blob, filename) {
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = filename; a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+    }
+
+    function canvasToPngBlob(canvas) {
+      return new Promise((resolve, reject) => {
+        canvas.toBlob(blob => {
+          if (blob) {
+            resolve(blob);
+          } else {
+            reject(new Error('PNG export failed.'));
+          }
+        }, 'image/png');
+      });
+    }
+
+    function canvasToWebpBlob(canvas) {
+      return new Promise((resolve, reject) => {
+        canvas.toBlob(blob => {
+          if (blob && blob.type === 'image/webp') {
+            resolve(blob);
+          } else {
+            reject(new Error('WebP export is not supported by this browser.'));
+          }
+        }, 'image/webp', 0.95);
+      });
+    }
+
+    function setExportBusy(busy) {
+      downloadPreview.disabled = busy;
+      downloadWebp.disabled = busy;
+      downloadTiff.disabled = busy;
+      downloadComparePng.disabled = busy;
+      downloadCompareWebp.disabled = busy;
+    }
+
+    async function renderExportModeCanvas(mode, requestId) {
+      const canvas = document.createElement('canvas');
+      const details = await renderFullResolutionMode(selectedFile, canvas, requestId, mode);
+      if (!details || requestId !== mainPreviewRequestId) {
+        throw new Error(`${getPreviewModeLabel(mode)} render was interrupted.`);
+      }
+      return { canvas, details };
+    }
+
+    function getSelectedTiffExportModes() {
+      return getSelectedExportModes().filter(canExportTiffMode);
+    }
+
+    async function downloadSelectedPngs() {
+      const modes = getSelectedExportModes();
+      if (!selectedFile || !isRawFile(selectedFile) || !rawBuffer) {
+        setStatus('Select a RAW file before exporting PNG.', 'error');
+        return;
+      }
+      if (!modes.length) {
+        setStatus('Select at least one export mode.', 'error');
+        return;
+      }
+
+      const requestId = ++mainPreviewRequestId;
+      setExportBusy(true);
+      try {
+        for (const mode of modes) {
+          setStatus(`Exporting ${getPreviewModeLabel(mode)} PNG...`, 'info');
+          const { canvas } = await renderExportModeCanvas(mode, requestId);
+          const blob = await canvasToPngBlob(canvas);
+          downloadBlob(blob, `${getExportFileStem(mode, '_preview')}.png`);
+        }
+        setStatus(`${modes.length} PNG export${modes.length === 1 ? '' : 's'} complete.`, 'success');
+      } catch (err) {
+        setStatus(`PNG export failed: ${err.message}`, 'error');
+      } finally {
+        setExportBusy(false);
+        updateGlobalExportButtons();
+      }
+    }
+
+    async function downloadSelectedWebps() {
+      const modes = getSelectedExportModes();
+      if (!selectedFile || !isRawFile(selectedFile) || !rawBuffer) {
+        setStatus('Select a RAW file before exporting WebP.', 'error');
+        return;
+      }
+      if (!modes.length) {
+        setStatus('Select at least one export mode.', 'error');
+        return;
+      }
+
+      const requestId = ++mainPreviewRequestId;
+      setExportBusy(true);
+      try {
+        for (const mode of modes) {
+          setStatus(`Exporting ${getPreviewModeLabel(mode)} WebP...`, 'info');
+          const { canvas } = await renderExportModeCanvas(mode, requestId);
+          const blob = await canvasToWebpBlob(canvas);
+          downloadBlob(blob, `${getExportFileStem(mode, '_preview')}.webp`);
+        }
+        setStatus(`${modes.length} WebP export${modes.length === 1 ? '' : 's'} complete.`, 'success');
+      } catch (err) {
+        setStatus(`WebP export failed: ${err.message}`, 'error');
+      } finally {
+        setExportBusy(false);
+        updateGlobalExportButtons();
+      }
+    }
+
+    async function downloadSelectedTiffs() {
+      const modes = getSelectedTiffExportModes();
+      if (!selectedFile || !isRawFile(selectedFile) || !rawBuffer) {
+        setStatus('Select a RAW file before exporting TIFF.', 'error');
+        return;
+      }
+      if (!modes.length) {
+        setStatus('Select a non-color export mode for 16-bit TIFF.', 'error');
+        return;
+      }
+
+      setExportBusy(true);
+      try {
+        for (const mode of modes) {
+          if (!(await ensureProcessedForExport(mode))) {
+            throw new Error(`${getPreviewModeLabel(mode)} processing failed.`);
+          }
+          const result = results[mode];
+          if (!result || result.isRGB) continue;
+          const blob = writeSimpleTIFF(getExportData(result), result.width, result.height);
+          downloadBlob(blob, `${getExportFileStem(mode)}.tiff`);
+        }
+        setStatus(`${modes.length} TIFF export${modes.length === 1 ? '' : 's'} complete.`, 'success');
+      } catch (err) {
+        setStatus(`TIFF export failed: ${err.message}`, 'error');
+      } finally {
+        setExportBusy(false);
+        updateGlobalExportButtons();
+      }
+    }
+
+    async function downloadSideBySideCompare(format = 'png') {
+      const modes = getSelectedExportModes();
+      const isWebp = format === 'webp';
+      const formatLabel = isWebp ? 'WebP' : 'PNG';
+      if (!selectedFile || !isRawFile(selectedFile) || !rawBuffer) {
+        setStatus(`Select a RAW file before exporting compare ${formatLabel}.`, 'error');
+        return;
+      }
+      if (modes.length < 2) {
+        setStatus(`Select at least two export modes for compare ${formatLabel}.`, 'error');
+        return;
+      }
+
+      const requestId = ++mainPreviewRequestId;
+      const columns = modes.length;
+      const paneW = 900;
+      const paneH = 900;
+      const labelH = 36;
+      const gap = 16;
+      const canvas = document.createElement('canvas');
+      canvas.width = columns * paneW + (columns + 1) * gap;
+      canvas.height = paneH + labelH + gap * 2;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = '#050607';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.font = '700 18px system-ui, sans-serif';
+      ctx.textBaseline = 'middle';
+
+      setExportBusy(true);
+      try {
+        for (let i = 0; i < modes.length; i++) {
+          const mode = modes[i];
+          const x = gap + i * (paneW + gap);
+          const y = gap;
+          setStatus(`Rendering ${getPreviewModeLabel(mode)} compare pane...`, 'info');
+
+          ctx.fillStyle = '#14171c';
+          ctx.fillRect(x, y, paneW, paneH + labelH);
+          ctx.strokeStyle = '#30343d';
+          ctx.strokeRect(x + 0.5, y + 0.5, paneW - 1, paneH + labelH - 1);
+          ctx.fillStyle = '#e7eaee';
+          ctx.fillText(getPreviewModeLabel(mode), x + 14, y + labelH / 2);
+
+          const { canvas: source } = await renderExportModeCanvas(mode, requestId);
+          const rect = computeFitRect(source.width, source.height, paneW, paneH);
+          ctx.drawImage(source, x + rect.x, y + labelH + rect.y, rect.width, rect.height);
+        }
+
+        const blob = isWebp ? await canvasToWebpBlob(canvas) : await canvasToPngBlob(canvas);
+        downloadBlob(blob, `${getFileBase()}_compare.${isWebp ? 'webp' : 'png'}`);
+        setStatus(`Compare ${formatLabel} export complete.`, 'success');
+      } catch (err) {
+        setStatus(`Compare ${formatLabel} export failed: ${err.message}`, 'error');
+      } finally {
+        setExportBusy(false);
+        updateGlobalExportButtons();
+      }
+    }
+
+    function downloadSideBySideComparePng() {
+      return downloadSideBySideCompare('png');
+    }
+
+    function downloadSideBySideCompareWebp() {
+      return downloadSideBySideCompare('webp');
+    }
+
+    downloadTiff.addEventListener('click', downloadSelectedTiffs);
+
+    downloadPreview.addEventListener('click', downloadSelectedPngs);
+
+    downloadWebp.addEventListener('click', downloadSelectedWebps);
+
+    downloadComparePng.addEventListener('click', downloadSideBySideComparePng);
+
+    downloadCompareWebp.addEventListener('click', downloadSideBySideCompareWebp);
+
+    // ---- Event listeners ----
+    globalExposure.addEventListener('input', () => {
+      updateExposureLabel();
+      scheduleMainPreviewExposureRefresh();
+    });
+
+    resetExposure.addEventListener('click', () => {
+      globalExposure.value = '0';
+      updateExposureLabel();
+      scheduleMainPreviewExposureRefresh();
+    });
+
+    zoomOut.addEventListener('click', () => setPreviewZoom(previewZoom / PREVIEW_ZOOM_STEP));
+    zoomReset.addEventListener('click', () => setPreviewZoom(1));
+    zoomIn.addEventListener('click', () => setPreviewZoom(previewZoom * PREVIEW_ZOOM_STEP));
+
+    function closeOpenMenu() {
+      openMenu.hidden = true;
+    }
+
+    openLibrary.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openMenu.hidden = !openMenu.hidden;
+    });
+
+    openMenu.addEventListener('click', (event) => {
+      event.stopPropagation();
+    });
+
+    openFolder.addEventListener('click', () => {
+      closeOpenMenu();
+      folderInput.value = '';
+      folderInput.click();
+    });
+
+    openRawFile.addEventListener('click', () => {
+      closeOpenMenu();
+      fileInput.value = '';
+      fileInput.click();
+    });
+
+    document.addEventListener('click', closeOpenMenu);
+
+    fileList.addEventListener('scroll', refreshThumbnailAreaNow, { passive: true });
+    window.addEventListener('resize', scheduleThumbnailAreaUpdate);
+
+    document.addEventListener('keydown', async (event) => {
+      if (event.defaultPrevented) return;
+      const isPlainArrow = !event.altKey && !event.ctrlKey && !event.metaKey;
+      if (isPlainArrow && event.key === 'ArrowLeft' && folderEntries.length) {
+        event.preventDefault();
+        event.stopPropagation();
+        await selectFolderEntryByOffset(-1);
+        return;
+      }
+      if (isPlainArrow && event.key === 'ArrowRight' && folderEntries.length) {
+        event.preventDefault();
+        event.stopPropagation();
+        await selectFolderEntryByOffset(1);
+        return;
+      }
+      if (shouldIgnoreGlobalShortcut(event.target)) return;
+      if (event.key === '+' || event.key === '=') {
+        event.preventDefault();
+        setPreviewZoom(previewZoom * PREVIEW_ZOOM_STEP);
+      } else if (event.key === '-') {
+        event.preventDefault();
+        setPreviewZoom(previewZoom / PREVIEW_ZOOM_STEP);
+      } else if (event.key === '0') {
+        event.preventDefault();
+        setPreviewZoom(1);
+      }
+    }, true);
+
+    mainPreviewFrame.addEventListener('wheel', (event) => {
+      if (!hasVisiblePreviewImage() || !isPreviewGestureTarget(event.target)) return;
+      const surface = getSurfaceForTarget(event.target);
+      const frameW = Math.max(1, mainPreviewFrame.clientWidth);
+      const frameH = Math.max(1, mainPreviewFrame.clientHeight);
+      const deltaX = normalizeWheelDelta(event.deltaX, event.deltaMode, frameW);
+      const deltaY = normalizeWheelDelta(event.deltaY, event.deltaMode, frameH);
+      event.preventDefault();
+
+      if (event.ctrlKey) {
+        const fineGrainedPinch = event.deltaMode === WheelEvent.DOM_DELTA_PIXEL && Math.abs(deltaY) < 60;
+        const sensitivity = fineGrainedPinch ? PINCH_WHEEL_ZOOM_SENSITIVITY : CTRL_WHEEL_ZOOM_SENSITIVITY;
+        const zoomFactor = Math.exp(-deltaY * sensitivity);
+        setPreviewZoom(previewZoom * zoomFactor, { x: event.clientX, y: event.clientY, surface });
+        return;
+      }
+
+      if (event.shiftKey && Math.abs(deltaX) < 1) {
+        panPreviewBy(deltaY, 0);
+      } else {
+        panPreviewBy(deltaX, deltaY);
+      }
+    }, { passive: false });
+
+    mainPreviewFrame.addEventListener('pointerdown', (event) => {
+      if (!hasVisiblePreviewImage() || !isPreviewGestureTarget(event.target)) return;
+      if (event.pointerType === 'mouse' && event.button !== 0) return;
+      const surface = getSurfaceForTarget(event.target);
+      activePreviewPointers.set(event.pointerId, getPointerPoint(event));
+      mainPreviewFrame.setPointerCapture(event.pointerId);
+      event.preventDefault();
+
+      if (activePreviewPointers.size >= 2) {
+        beginPreviewPinch(surface);
+      } else {
+        beginPreviewDrag(getPointerPoint(event));
+      }
+    });
+
+    mainPreviewFrame.addEventListener('pointermove', (event) => {
+      if (!activePreviewPointers.has(event.pointerId)) return;
+      const point = getPointerPoint(event);
+      activePreviewPointers.set(event.pointerId, point);
+      event.preventDefault();
+
+      if (activePreviewPointers.size >= 2) {
+        updatePreviewPinch();
+        return;
+      }
+      if (!previewDragStart) return;
+      panPreviewTo(
+        previewDragStart.panX + point.x - previewDragStart.x,
+        previewDragStart.panY + point.y - previewDragStart.y
+      );
+    });
+
+    mainPreviewFrame.addEventListener('pointerup', (event) => {
+      finishPreviewPointer(event.pointerId);
+    });
+
+    mainPreviewFrame.addEventListener('pointercancel', (event) => {
+      finishPreviewPointer(event.pointerId);
+    });
+
+    fileInput.addEventListener('change', async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      try {
+        selectedEntryId = null;
+        clearRenderCache();
+        prefetchGeneration++;
+        resetPreviewView();
+        updateSelectedFolderRow();
+        updateFolderActions();
+        await loadFileForProcessing(file);
+        await showLowResolutionPreview(file);
+      } catch (err) {
+        setStatus(`Error loading file: ${err.message}`, 'error');
+      }
+    });
+
+    folderInput.addEventListener('change', (e) => {
+      handleFolderFiles(e.target.files);
+    });
+
+    clearFolder.addEventListener('click', () => {
+      thumbnailObserver?.disconnect();
+      cancelAllThumbnailWork();
+      clearRenderCache();
+      prefetchGeneration++;
+      folderEntries = [];
+      selectedEntryId = null;
+      selectedFile = null;
+      folderInput.value = '';
+      folderSummary.textContent = 'Open a folder to browse RAW images.';
+      fileList.innerHTML = '';
+      updatePreviewModeOptions(null);
+      resetProcessingState();
+      resetMainViewer();
+      updateFolderActions();
+      setStatus('Folder browser cleared.', 'info');
+    });
+
+    showFullResolution.addEventListener('click', async () => {
+      const entry = folderEntries.find(item => item.id === selectedEntryId);
+      const file = entry?.file || selectedFile;
+      if (!file) return;
+      await showFullResolutionPreview(file);
+    });
+
+    previewMode.addEventListener('change', async () => {
+      lastSinglePreviewMode = getPreviewMode();
+      updatePreviewModeOptions(selectedFile);
+      updateGlobalExportButtons();
+      if (compareToggle.checked) {
+        const activeCompareMode = compareModeInputs.find(input => input.value === previewMode.value && !input.disabled);
+        if (activeCompareMode) {
+          activeCompareMode.checked = true;
+          rememberCompareSelection();
+          updateCompareModeButtonStates();
+        }
+      } else {
+        setSingleModeSelection(previewMode.value);
+      }
+      await refreshCurrentPreviewForControls();
+    });
+
+    compareToggle.addEventListener('change', async () => {
+      if (compareToggle.checked) {
+        restoreCompareModeSelection();
+        const activeCompareMode = getCompareModeInput(getPreviewMode());
+        if (activeCompareMode && !activeCompareMode.disabled) {
+          activeCompareMode.checked = true;
+          rememberCompareSelection();
+        }
+        updateCompareModeButtonStates();
+      } else {
+        rememberCompareSelection();
+        setSingleModeSelection(lastSinglePreviewMode);
+      }
+      await refreshCurrentPreviewForControls();
+    });
+
+    compareModeInputs.forEach(input => {
+      input.addEventListener('change', async () => {
+        if (compareToggle.checked) {
+          if (input.checked) {
+            lastSinglePreviewMode = input.value;
+            previewMode.value = input.value;
+          } else if (!compareModeInputs.some(item => item.checked && !item.disabled)) {
+            input.checked = true;
+            lastSinglePreviewMode = input.value;
+            previewMode.value = input.value;
+          } else if (lastSinglePreviewMode === input.value) {
+            const fallback = compareModeInputs.find(item => item.checked && !item.disabled);
+            if (fallback) {
+              lastSinglePreviewMode = fallback.value;
+              previewMode.value = fallback.value;
+            }
+          }
+          rememberCompareSelection();
+          updateCompareModeButtonStates();
+          updateGlobalExportButtons();
+        } else {
+          setSingleModeSelection(input.value);
+          updateGlobalExportButtons();
+        }
+        await refreshCurrentPreviewForControls();
+      });
+    });
+
+    exportModeInputs.forEach(input => {
+      input.addEventListener('change', () => {
+        if (!exportModeInputs.some(item => item.checked && !item.disabled)) {
+          input.checked = true;
+        }
+        updateExportModeButtonStates();
+        updateGlobalExportButtons();
+      });
+    });
+
+    metadataOverlay.addEventListener('change', updateMetadataOverlayVisibility);
+    histogramOverlay.addEventListener('change', updateHistogramOverlayVisibility);
+
+    window.addEventListener('resize', () => {
+      fitMainCanvasToFrame();
+      updateHistogramOverlayVisibility();
+    });
+
+    updateExposureLabel();
+    updatePreviewModeOptions(null);
+    updateMetadataOverlayVisibility();
+    updateHistogramOverlayVisibility();
+    updateZoomControls();
+  </script>
+</body>
+</html>
