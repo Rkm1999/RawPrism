@@ -44,6 +44,24 @@ Then open:
 http://127.0.0.1:8080/
 ```
 
+## GitHub Pages
+
+RawPrism can be served directly from GitHub Pages; no build step is required.
+
+After pushing the repository:
+
+1. Open the GitHub repository settings.
+2. Go to **Pages**.
+3. Set **Source** to **Deploy from a branch**.
+4. Select branch **main** and folder **/**.
+5. Save.
+
+The site will be published at:
+
+```text
+https://rkm1999.github.io/RawPrism/
+```
+
 ## Tests
 
 Run the command-line regression tests:
