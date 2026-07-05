@@ -8,9 +8,9 @@ Files:
 
 - `lib/libraw.js`
 - `lib/libraw.wasm`
-- `lib/libraw_wrapper.cpp`
 
 LibRaw is distributed under LGPL 2.1 or CDDL 1.0. LibRaw's official licensing page states that applications may choose the license that better suits their needs.
+The project C++ binding source in `lib/libraw_wrapper.cpp` links against LibRaw when rebuilding the checked-in WebAssembly runtime.
 
 Project:
 

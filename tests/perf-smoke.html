@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>RawPrism Perf Smoke</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: #090b0f;
+      color: #eef2f7;
+    }
+    body {
+      margin: 0;
+      min-height: 100vh;
+    }
+    main {
+      width: min(920px, calc(100vw - 32px));
+      margin: 0 auto;
+      padding: 32px 0;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+      font-weight: 700;
+      letter-spacing: 0;
+    }
+    p {
+      margin: 0 0 20px;
+      color: #aeb8c7;
+      line-height: 1.5;
+    }
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 16px;
+      align-items: center;
+    }
+    input[type="file"] {
+      color: #d9e2ef;
+    }
+    button {
+      border: 1px solid #2c3545;
+      background: #151b24;
+      color: #eef2f7;
+      border-radius: 6px;
+      padding: 9px 12px;
+      cursor: pointer;
+    }
+    button:hover {
+      background: #1e2632;
+    }
+    pre {
+      min-height: 360px;
+      margin: 0;
+      padding: 16px;
+      border: 1px solid #243041;
+      border-radius: 8px;
+      overflow: auto;
+      background: #05070a;
+      color: #d7e1ee;
+      line-height: 1.5;
+      white-space: pre-wrap;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>RawPrism Perf Smoke</h1>
+    <p>Serve the repo over HTTP, choose a real RAW file, and compare timings after render or WASM changes.</p>
+    <div class="controls">
+      <input id="file-input" type="file" accept=".cr2,.cr3,.nef,.arw,.raf,.rw2,.orf,.dng,.raw">
+      <button id="clear-log" type="button">Clear</button>
+    </div>
+    <pre id="log">Waiting for a RAW file...</pre>
+  </main>
+
+  <script type="module">
+    import LibRaw from '../lib/index.js?rev=7';
+
+    const input = document.getElementById('file-input');
+    const clearLog = document.getElementById('clear-log');
+    const logEl = document.getElementById('log');
+
+    function log(message = '') {
+      if (logEl.textContent === 'Waiting for a RAW file...') {
+        logEl.textContent = '';
+      }
+      logEl.textContent += `${message}\n`;
+    }
+
+    function formatMs(value) {
+      return `${value.toFixed(1)} ms`;
+    }
+
+    function formatBytes(value) {
+      return new Intl.NumberFormat(undefined, {
+        maximumFractionDigits: 1,
+        notation: 'compact',
+      }).format(value);
+    }
+
+    async function time(label, fn) {
+      const start = performance.now();
+      const result = await fn();
+      log(`${label}: ${formatMs(performance.now() - start)}`);
+      return result;
+    }
+
+    async function terminate(instance) {
+      instance?.terminate?.();
+    }
+
+    async function runSmoke(file) {
+      logEl.textContent = '';
+      log(`File: ${file.name} (${formatBytes(file.size)}B)`);
+      log(`OffscreenCanvas: ${'OffscreenCanvas' in window ? 'available' : 'unavailable'}`);
+      log(`ImageBitmap: ${'ImageBitmap' in window ? 'available' : 'unavailable'}`);
+      log('');
+
+      const buffer = await time('Read file', () => file.arrayBuffer());
+      log('');
+
+      let raw = null;
+      try {
+        raw = new LibRaw();
+        await time('RAW worker open', () => raw.open(buffer, {
+          noInterpolation: true,
+          outputColor: 0,
+          outputBps: 16,
+        }));
+        const metadata = await time('metadata(true)', () => raw.metadata(true));
+        log(`RAW dimensions: ${metadata.raw_width} x ${metadata.raw_height}`);
+        const rawImage = await time('rawImageData()', () => raw.rawImageData());
+        log(`RAW payload: ${formatBytes(rawImage?.byteLength || 0)}B`);
+      } finally {
+        await terminate(raw);
+      }
+
+      log('');
+
+      let color = null;
+      try {
+        color = new LibRaw();
+        await time('Color worker open', () => color.open(buffer, {
+          outputColor: 1,
+          outputBps: 8,
+          halfSize: 1,
+          noInterpolation: false,
+          useCameraWb: 1,
+          noAutoBright: true,
+        }));
+        const image = await time('imageData()', () => color.imageData());
+        log(`Color dimensions: ${image?.width || 0} x ${image?.height || 0}, colors=${image?.colors || 0}, bits=${image?.bits || 0}`);
+        log(`Color payload: ${formatBytes(image?.data?.byteLength || 0)}B`);
+      } finally {
+        await terminate(color);
+      }
+
+      log('');
+      log('Done.');
+    }
+
+    input.addEventListener('change', () => {
+      const file = input.files?.[0];
+      if (!file) return;
+      runSmoke(file).catch((err) => {
+        log('');
+        log(`Error: ${err?.message || String(err)}`);
+        console.error(err);
+      });
+    });
+
+    clearLog.addEventListener('click', () => {
+      logEl.textContent = 'Waiting for a RAW file...';
+      input.value = '';
+    });
+  </script>
+</body>
+</html>

@@ -13,6 +13,7 @@
     "url": "git+https://github.com/Rkm1999/RawPrism.git"
   },
   "scripts": {
+    "build:libraw": "bash scripts/build-libraw-wasm.sh",
     "test": "node tests/run-tests.mjs"
   },
   "keywords": [

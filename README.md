@@ -28,7 +28,7 @@ RawPrism currently filters folder loading to RAW files:
 - `.dng`
 - `.raw`
 
-The CFA extraction workflow currently targets standard Bayer sensors. X-Trans, Foveon, and camera-specific reduced RAW formats are not expected to work correctly.
+The CFA extraction workflow currently targets standard Bayer sensors. The `G` view averages the two green Bayer phases per 2x2 block. X-Trans, Foveon, and camera-specific reduced RAW formats are not expected to work correctly.
 
 ## Running Locally
 
@@ -72,19 +72,24 @@ npm test
 
 You can also open `tests/synthetic-bayer.html` in the served app to inspect synthetic CFA extraction checks in a browser.
 
+For manual browser performance checks, open `tests/perf-smoke.html` from the served app and choose a real RAW file. It records file-read, RAW decode, metadata, and processed image timings.
+
 ## Project Structure
 
 ```text
 index.html              Main RawPrism browser app
 lib/index.js            Browser wrapper around the LibRaw worker
 lib/rawWorker.js        Module worker that calls the LibRaw WASM binding
+lib/renderWorker.js     Optional OffscreenCanvas worker for full-res pixel rendering
 lib/libraw.js           Emscripten-generated LibRaw JavaScript glue
 lib/libraw.wasm         Compiled LibRaw WebAssembly module
 lib/libraw_wrapper.cpp  C++ binding source used for the WASM build
 lib/cfa.js              Standalone CFA extraction helpers used by tests
 lib/export.js           Standalone export helpers used by tests
+scripts/build-libraw-wasm.sh Guarded helper for rebuilding the LibRaw WASM files
 tests/run-tests.mjs     Command-line regression tests
 tests/synthetic-bayer.html Browser-based synthetic CFA checks
+tests/perf-smoke.html   Browser-based decode/render timing smoke test
 ```
 
 ## Dependencies
@@ -92,6 +97,18 @@ tests/synthetic-bayer.html Browser-based synthetic CFA checks
 RawPrism has no npm runtime dependencies. The app ships with a prebuilt LibRaw WebAssembly runtime in `lib/`.
 
 Third-party runtime components are documented in `THIRD_PARTY_NOTICES.md`.
+
+## Rebuilding LibRaw WASM
+
+The checked-in `lib/libraw.js` and `lib/libraw.wasm` files are prebuilt. If you change `lib/libraw_wrapper.cpp`, rebuild them with an Emscripten-built LibRaw static archive:
+
+```bash
+LIBRAW_INCLUDE_DIR=/path/to/libraw/include \
+LIBRAW_WASM_ARCHIVE=/path/to/libraw-wasm/libraw.a \
+npm run build:libraw
+```
+
+Set `ENABLE_PTHREADS=0` if your LibRaw archive was built without pthread support.
 
 ## License
 

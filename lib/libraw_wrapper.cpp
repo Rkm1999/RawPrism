@@ -34,6 +34,8 @@ public:
 		}
         // Release previous values, if any
         processor_->recycle();
+        isUnpacked = false;
+        isProcessed = false;
 
 		applySettings(settings);
 
@@ -898,17 +900,19 @@ public:
 
 		// If not yet unpacked/processed, do it now
 		if (!isUnpacked) {
-			isUnpacked = true;
-
 			int ret = processor_->unpack();
 			if (ret != LIBRAW_SUCCESS) {
 				throw std::runtime_error("LibRaw: unpack() failed with code " + std::to_string(ret));
 			}
+			isUnpacked = true;
+		}
 
-			ret = processor_->dcraw_process();
+		if (!isProcessed) {
+			int ret = processor_->dcraw_process();
 			if (ret != LIBRAW_SUCCESS) {
 				throw std::runtime_error("LibRaw: dcraw_process() failed with code " + std::to_string(ret));
 			}
+			isProcessed = true;
 		}
 
 		// Make a processed image in memory
@@ -970,11 +974,11 @@ public:
     val rawImageData() {
         if (!processor_) return val::undefined();
         if (!isUnpacked) {
-            isUnpacked = true;
             int ret = processor_->unpack();
             if (ret != LIBRAW_SUCCESS) {
                 throw std::runtime_error("unpack() failed with code " + std::to_string(ret));
             }
+            isUnpacked = true;
         }
         uint16_t* raw = processor_->imgdata.rawdata.raw_image;
         if (!raw) return val::undefined();
@@ -988,11 +992,11 @@ public:
     val cfaPattern() {
         if (!processor_) return val::undefined();
         if (!isUnpacked) {
-            isUnpacked = true;
             int ret = processor_->unpack();
             if (ret != LIBRAW_SUCCESS) {
                 throw std::runtime_error("unpack() failed with code " + std::to_string(ret));
             }
+            isUnpacked = true;
         }
         return val(processor_->imgdata.idata.filters);
     }
@@ -1001,16 +1005,19 @@ public:
     val demosaicImageData() {
         if (!processor_) return val::undefined();
         if (!isUnpacked) {
-            isUnpacked = true;
             int ret = processor_->unpack();
             if (ret != LIBRAW_SUCCESS) {
                 throw std::runtime_error("unpack() failed with code " + std::to_string(ret));
             }
+            isUnpacked = true;
         }
         // Call dcraw_process to demosaic and generate RGB image
-        int ret = processor_->dcraw_process();
-        if (ret != LIBRAW_SUCCESS) {
-            throw std::runtime_error("dcraw_process() failed with code " + std::to_string(ret));
+        if (!isProcessed) {
+            int ret = processor_->dcraw_process();
+            if (ret != LIBRAW_SUCCESS) {
+                throw std::runtime_error("dcraw_process() failed with code " + std::to_string(ret));
+            }
+            isProcessed = true;
         }
         // Get dimensions
         unsigned w = processor_->imgdata.sizes.iwidth;
@@ -1029,7 +1036,7 @@ public:
 
         // Allocate WASM memory for interleaved RGB Uint8Array
         unsigned dataSize = totalPixels * 3; // 3 bytes per pixel (RGB)
-        uint8_t* buf = (uint8_t*)malloc(dataSize);
+        std::vector<uint8_t> buf(dataSize);
         // Convert ushort[4] per pixel -> interleaved RGB Uint8Array
         for (unsigned i = 0; i < totalPixels; i++) {
             unsigned r = (unsigned)std::round(pixels[i][0] * scale);
@@ -1042,13 +1049,14 @@ public:
             buf[i*3+1] = (uint8_t)g;
             buf[i*3+2] = (uint8_t)b;
         }
-        return toJSTypedArray(8, dataSize, buf);
+        return toJSTypedArray(8, dataSize, buf.data());
     }
 
 private:
 	LibRaw* processor_ = nullptr;
     std::vector<uint8_t> buffer;
 	bool isUnpacked = false;
+	bool isProcessed = false;
 
 	void applySettings(const val& settings) {
 		// If 'settings' is null or undefined, just skip

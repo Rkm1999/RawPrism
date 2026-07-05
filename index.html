@@ -20,7 +20,7 @@
     .exposure-control { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
     .exposure-control input[type="range"] { grid-column: 1 / -1; width: 100%; }
     .exposure-value { font-family: monospace; color: #35c2f0; }
-    button { width: 100%; background: #252b34; color: #e7eaee; border: 1px solid #4a5361; padding: 8px 10px; border-radius: 4px; cursor: pointer; text-align: center; }
+    button { width: 100%; min-height: 34px; background: #252b34; color: #e7eaee; border: 1px solid #4a5361; padding: 8px 10px; border-radius: 4px; cursor: pointer; text-align: center; }
     button:hover { background: #313944; border-color: #35c2f0; }
     button:disabled { opacity: 0.5; cursor: not-allowed; }
     input[type="file"] { width: 100%; background: #252b34; color: #e7eaee; border: 1px solid #4a5361; padding: 6px 8px; border-radius: 4px; }
@@ -115,6 +115,8 @@
     .folder-main-preview { border: 1px solid #30343d; border-radius: 6px; background: #050607; min-height: 0; padding: 10px; display: flex; flex-direction: column; }
     .full-preview-head { display: flex; justify-content: space-between; gap: 12px; align-items: center; margin-bottom: 8px; min-height: 24px; }
     .full-preview-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #f2f5f8; font-weight: 600; }
+    .mobile-options-toggle { display: none; min-width: 0; }
+    .mobile-options-toggle span { display: block; width: 16px; height: 2px; border-radius: 999px; background: currentColor; }
     .main-preview-frame { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; background: #030405; border-radius: 4px; overflow: hidden; touch-action: none; }
     .main-preview-frame.has-image { cursor: grab; }
     .main-preview-frame.is-panning { cursor: grabbing; }
@@ -145,23 +147,128 @@
       .histogram-overlay { top: auto; bottom: 54px; }
     }
     @media (max-width: 820px) {
-      body { overflow: auto; }
-      .app-shell { grid-template-columns: 1fr; height: auto; min-height: 100vh; }
-      .sidebar { grid-column: 1; grid-row: 2; border-left: 0; border-top: 1px solid #30343d; }
-      .browser-main { order: 1; height: 70vh; padding: 10px; }
-      .folder-workspace { grid-template-rows: minmax(0, 1fr) 116px; }
-      .viewer-empty { padding: 18px; }
-      .histogram-overlay { width: 220px; }
-      #histogramCanvas { width: 200px; height: 108px; }
-      .preview-overlay-controls { right: 8px; bottom: 8px; gap: 8px; padding: 6px 8px; font-size: 0.74rem; }
-      .file-row { flex-basis: 112px; min-height: 98px; }
-      .thumb-wrap, .thumb-wrap canvas { width: 96px; height: 64px; }
+      html, body { min-height: 100dvh; }
+      body { overflow: hidden; }
+      button { min-height: 42px; padding: 9px 10px; }
+      input[type="file"] { min-height: 42px; }
+      .app-shell { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr) auto auto; height: 100vh; height: 100dvh; overflow: hidden; }
+      .browser-main, .folder-browser, .folder-workspace { display: contents; }
+      .sidebar {
+        grid-column: 1;
+        grid-row: 3;
+        display: none;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        max-height: 38vh;
+        max-height: 38dvh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        -webkit-overflow-scrolling: touch;
+        border-left: 0;
+        border-top: 1px solid #30343d;
+        border-bottom: 1px solid #30343d;
+        padding: 10px;
+      }
+      .sidebar.is-mobile-open { display: grid; }
+      .brand { grid-column: 1 / -1; margin-bottom: 0; font-size: 1rem; }
+      .side-section {
+        min-width: 0;
+        border: 1px solid #30343d;
+        border-radius: 6px;
+        padding: 10px;
+        background: #20242b;
+      }
+      .side-section:first-of-type { border-top: 1px solid #30343d; padding-top: 10px; }
+      .side-section h3 { margin-bottom: 8px; font-size: 0.72rem; }
+      .open-picker { margin-bottom: 8px; }
+      .compare-mode-list, .export-mode-list { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+      .compare-mode-list label, .export-mode-list label { min-height: 38px; padding: 7px 5px; font-size: 0.72rem; }
+      .export-format-actions { gap: 6px; }
+      .sidebar-actions { gap: 6px; }
+      .download-btn { margin-top: 6px; }
+      .status { margin-top: 8px; }
+      .browser-main { min-height: 0; padding: 0; overflow: hidden; }
+      .browser-toolbar { grid-column: 1; grid-row: 1; min-height: 22px; padding: 8px 8px 0; }
+      .folder-summary { font-size: 0.78rem; }
+      .folder-workspace { grid-template-rows: minmax(0, 1fr) 106px; gap: 8px; }
+      .folder-main-preview { grid-column: 1; grid-row: 2; align-self: stretch; min-height: 0; margin: 8px 8px 0; padding: 8px; overflow: hidden; }
+      .full-preview-head { align-items: flex-start; flex-direction: column; gap: 2px; margin-bottom: 6px; min-height: 0; }
+      .full-preview-title { max-width: 100%; font-size: 0.88rem; }
+      .mobile-options-toggle {
+        display: inline-grid;
+        place-content: center;
+        gap: 4px;
+        width: 38px;
+        min-height: 34px;
+        padding: 0;
+        color: #dce3ec;
+      }
+      .mobile-options-toggle.is-active {
+        border-color: #35c2f0;
+        background: #18303a;
+        color: #f2f8fb;
+      }
+      .preview-label { font-size: 0.72rem; }
+      .viewer-empty { padding: 18px; font-size: 0.84rem; }
+      .main-preview-frame { min-height: 0; }
+      .compare-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: minmax(124px, 1fr); overflow-y: auto; padding: 6px; }
+      .compare-pane { min-height: 124px; }
+      #metadata {
+        inset: 8px 8px auto 8px;
+        width: auto;
+        max-height: 42%;
+        font-size: 0.68rem;
+      }
+      .histogram-overlay {
+        inset: auto 8px 54px 8px;
+        width: auto;
+        padding: 8px;
+      }
+      #histogramCanvas { width: 100%; height: 92px; }
+      .preview-overlay-controls {
+        right: 8px;
+        bottom: 8px;
+        left: 8px;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 38px;
+        justify-content: stretch;
+        gap: 8px;
+        padding: 7px 8px;
+        font-size: 0.74rem;
+      }
+      .preview-overlay-controls label { justify-content: center; }
+      .file-list {
+        grid-column: 1;
+        grid-row: 4;
+        align-self: end;
+        height: 106px;
+        margin: 8px;
+        margin-top: 8px;
+        gap: 7px;
+        padding: 8px;
+        scroll-padding-inline: 8px;
+        -webkit-overflow-scrolling: touch;
+      }
+      .file-row { flex-basis: 112px; min-height: 90px; padding: 6px; }
+      .thumb-wrap, .thumb-wrap canvas { width: 98px; height: 64px; }
+      .file-name { font-size: 0.72rem; }
+      .file-details { font-size: 0.66rem; }
+    }
+    @media (max-width: 520px) {
+      .sidebar { grid-template-columns: 1fr; max-height: 44vh; max-height: 44dvh; }
+      .compare-mode-list, .export-mode-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .compare-mode-list label, .export-mode-list label { font-size: 0.7rem; }
+      .zoom-controls { grid-template-columns: 46px 1fr 46px; }
+      .file-list { height: 100px; }
+      .file-row { flex-basis: 104px; }
+      .thumb-wrap, .thumb-wrap canvas { width: 90px; height: 60px; }
+      .preview-overlay-controls label { white-space: normal; }
     }
   </style>
 </head>
 <body>
   <div class="app-shell">
-    <aside class="sidebar">
+    <aside id="optionsPanel" class="sidebar">
       <div class="brand">RawPrism</div>
 
       <section class="side-section">
@@ -184,7 +291,7 @@
           <option value="Color">Color</option>
           <option value="BW">B&W</option>
           <option value="R">R CFA</option>
-          <option value="G1">G CFA</option>
+          <option value="G">G CFA</option>
           <option value="B">B CFA</option>
         </select>
         <button id="showFullResolution" type="button" disabled>Full Resolution Fit</button>
@@ -198,7 +305,7 @@
           <div class="compare-mode-list" aria-label="Compare modes">
             <label><input type="checkbox" name="compareMode" value="Color" checked> Color</label>
             <label><input type="checkbox" name="compareMode" value="R" checked> R</label>
-            <label><input type="checkbox" name="compareMode" value="G1" checked> G</label>
+            <label><input type="checkbox" name="compareMode" value="G" checked> G</label>
             <label><input type="checkbox" name="compareMode" value="B" checked> B</label>
             <label><input type="checkbox" name="compareMode" value="BW"> B&W</label>
           </div>
@@ -223,7 +330,7 @@
         <div class="export-mode-list" aria-label="Export modes">
           <label><input type="checkbox" name="exportMode" value="Color" checked> Color</label>
           <label><input type="checkbox" name="exportMode" value="R"> R</label>
-          <label><input type="checkbox" name="exportMode" value="G1"> G</label>
+          <label><input type="checkbox" name="exportMode" value="G"> G</label>
           <label><input type="checkbox" name="exportMode" value="B"> B</label>
           <label><input type="checkbox" name="exportMode" value="BW"> B&W</label>
         </div>
@@ -268,6 +375,11 @@
           <div class="preview-overlay-controls" aria-label="Preview overlays">
             <label><input type="checkbox" id="metadataOverlay"> Metadata</label>
             <label><input type="checkbox" id="histogramOverlay"> Histogram</label>
+            <button id="mobileOptionsToggle" class="mobile-options-toggle" type="button" aria-controls="optionsPanel" aria-expanded="false" aria-label="Open options" title="Options">
+              <span></span>
+              <span></span>
+              <span></span>
+            </button>
           </div>
         </div>
       </div>
@@ -281,10 +393,7 @@
     import LibRaw from './lib/index.js?rev=7';
     import LibRawModule from './lib/libraw.js?rev=7';
 
-    const libraw = new LibRaw();
     let directLibRawModulePromise = null;
-    // Debug hook for browser verification.
-    window.__cfaDebug = { libraw };
     let selectedFile = null;
     let rawBuffer = null;
     let rawMetadata = null;
@@ -296,14 +405,19 @@
     let cfaPatternName = null;
     let detectedInfo = null;
     let folderEntries = [];
+    let folderEntryById = new Map();
     let selectedEntryId = null;
-    let thumbnailObserver = null;
     let thumbnailQueue = [];
     let thumbnailWorkers = [];
     let thumbnailWorkerRunning = [];
     let activeThumbnailTasks = new Map();
     let thumbnailViewportFrame = 0;
     let renderCacheStore = new Map();
+    let toneMap16Cache = new Map();
+    let renderWorker = null;
+    let renderWorkerFailed = false;
+    let renderWorkerNextId = 1;
+    const renderWorkerRequests = new Map();
 
     const fileInput = document.getElementById('rawFile');
     const folderInput = document.getElementById('folderInput');
@@ -311,6 +425,8 @@
     const openMenu = document.getElementById('openMenu');
     const openFolder = document.getElementById('openFolder');
     const openRawFile = document.getElementById('openRawFile');
+    const optionsPanel = document.getElementById('optionsPanel');
+    const mobileOptionsToggle = document.getElementById('mobileOptionsToggle');
     const metadataEl = document.getElementById('metadata');
     const metadataOverlay = document.getElementById('metadataOverlay');
     const histogramOverlay = document.getElementById('histogramOverlay');
@@ -348,20 +464,23 @@
     const RAW_EXTENSIONS = new Set(['.cr2', '.cr3', '.nef', '.arw', '.raf', '.rw2', '.orf', '.dng', '.raw']);
     const BROWSER_IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp', '.tif', '.tiff']);
     const SUPPORTED_IMAGE_EXTENSIONS = RAW_EXTENSIONS;
-    const CFA_PREVIEW_CHANNELS = new Set(['R', 'G1', 'B']);
+    const CFA_PREVIEW_CHANNELS = new Set(['R', 'G', 'B']);
     const SUBTRACT_BLACK_LEVEL = true;
     const PREVIEW_MODE_LABELS = {
       Color: 'Color',
       BW: 'B&W',
       R: 'R CFA',
-      G1: 'G CFA',
+      G: 'G CFA',
       B: 'B CFA',
     };
-    const COMPARE_MODE_ORDER = ['Color', 'R', 'G1', 'B', 'BW'];
+    const COMPARE_MODE_ORDER = ['Color', 'R', 'G', 'B', 'BW'];
     const THUMB_WIDTH = 120;
     const THUMB_HEIGHT = 80;
     const THUMBNAIL_CONCURRENCY = 2;
     const THUMBNAIL_CANCELLED_MESSAGE = 'Thumbnail render canceled';
+    const DEFAULT_THUMBNAIL_ROW_WIDTH = 136;
+    const DEFAULT_THUMBNAIL_ROW_GAP = 8;
+    const MAX_TONE_MAP_CACHE_ENTRIES = 8;
     let mainPreviewRequestId = 0;
     let mainPreviewResolution = null;
     let mainExposureRefreshTimer = null;
@@ -370,12 +489,13 @@
     let previewPanX = 0;
     let previewPanY = 0;
     let lastSinglePreviewMode = 'Color';
-    let lastCompareModes = new Set(['Color', 'R', 'G1', 'B']);
+    let lastCompareModes = new Set(['Color', 'R', 'G', 'B']);
     let previewTransformFrame = 0;
     let prefetchGeneration = 0;
     const MIN_PREVIEW_ZOOM = 0.25;
     const MAX_PREVIEW_ZOOM = 8;
     const MAX_RENDER_CACHE_FILES = 4;
+    const MAX_RENDER_CACHE_BYTES = 384 * 1024 * 1024;
     const PREVIEW_ZOOM_STEP = 1.25;
     const PINCH_ZOOM_SENSITIVITY = 4.5;
     const PINCH_WHEEL_ZOOM_SENSITIVITY = 0.006;
@@ -393,7 +513,7 @@
 
     const CHANNELS = [
       { id: 'R',       label: 'Red',     desc: 'R CFA pixels' },
-      { id: 'G1',      label: 'Green',   desc: 'G CFA pixels' },
+      { id: 'G',       label: 'Green',   desc: 'G1/G2 averaged CFA pixels' },
       { id: 'B',       label: 'Blue',    desc: 'B CFA pixels' },
       { id: 'BW',      label: 'B&W',     desc: 'Full res, demosaic → grayscale' },
       { id: 'Color',   label: 'Color',   desc: 'Full res, demosaic → RGB' },
@@ -416,6 +536,29 @@
       div.className = `status ${type}`;
       div.textContent = msg;
       statusEl.replaceChildren(div);
+    }
+
+    function isMobileLayout() {
+      return window.matchMedia?.('(max-width: 820px)').matches;
+    }
+
+    function setMobileOptionsOpen(open) {
+      const isOpen = Boolean(open);
+      optionsPanel.classList.toggle('is-mobile-open', isOpen);
+      mobileOptionsToggle.classList.toggle('is-active', isOpen);
+      mobileOptionsToggle.setAttribute('aria-expanded', String(isOpen));
+      mobileOptionsToggle.setAttribute('aria-label', isOpen ? 'Hide options' : 'Open options');
+      mobileOptionsToggle.title = isOpen ? 'Hide options' : 'Options';
+      requestAnimationFrame(() => {
+        fitMainCanvasToFrame();
+        updateHistogramOverlayVisibility();
+      });
+    }
+
+    function closeMobileOptions() {
+      if (isMobileLayout()) {
+        setMobileOptionsOpen(false);
+      }
     }
 
     function formatFileSize(bytes) {
@@ -796,7 +939,7 @@
     }
 
     function updateFolderActions() {
-      const entry = folderEntries.find(item => item.id === selectedEntryId);
+      const entry = folderEntryById.get(selectedEntryId);
       clearFolder.disabled = folderEntries.length === 0;
       showFullResolution.disabled = !(entry || selectedFile);
     }
@@ -1180,17 +1323,36 @@
       return output;
     }
 
-    function scaleUint8(data, scale) {
-      if (!data || !Number.isFinite(scale) || scale === 1) return data;
-      const output = new Uint8Array(data.length);
-      for (let i = 0; i < data.length; i++) {
-        output[i] = Math.max(0, Math.min(255, Math.round(data[i] * scale)));
-      }
-      return output;
-    }
-
     function clearRenderCache() {
       renderCacheStore = new Map();
+    }
+
+    function getRenderCacheBytes(cache) {
+      if (!cache?.bytes) return 0;
+      return Object.values(cache.bytes).reduce((total, bytes) => total + (bytes || 0), 0);
+    }
+
+    function getTotalRenderCacheBytes() {
+      let total = 0;
+      for (const cache of renderCacheStore.values()) {
+        total += getRenderCacheBytes(cache);
+      }
+      return total;
+    }
+
+    function clearRenderCacheFullResolution(cache) {
+      if (!cache) return;
+      cache.processedFullPromise = null;
+      if (cache.bytes) cache.bytes.processedFull = 0;
+    }
+
+    function evictOldestRenderCache(protectedFile = selectedFile) {
+      for (const file of renderCacheStore.keys()) {
+        if (file === protectedFile) continue;
+        renderCacheStore.delete(file);
+        return true;
+      }
+      return false;
     }
 
     function getActiveRenderCache(file = selectedFile) {
@@ -1208,24 +1370,29 @@
         exposureTargetsPromise: null,
         processedLowPromise: null,
         processedFullPromise: null,
+        bytes: {
+          buffer: 0,
+          rawInfo: 0,
+          processedLow: 0,
+          processedFull: 0,
+        },
       };
       renderCacheStore.set(file, cache);
-      trimRenderCache(file);
+      trimRenderCache(selectedFile || file);
       return cache;
     }
 
     function trimRenderCache(protectedFile = selectedFile) {
+      for (const [file, cache] of renderCacheStore) {
+        if (file !== protectedFile) clearRenderCacheFullResolution(cache);
+      }
+
       while (renderCacheStore.size > MAX_RENDER_CACHE_FILES) {
-        const oldestFile = renderCacheStore.keys().next().value;
-        if (!oldestFile || oldestFile === protectedFile) {
-          if (oldestFile) {
-            const protectedCache = renderCacheStore.get(oldestFile);
-            renderCacheStore.delete(oldestFile);
-            renderCacheStore.set(oldestFile, protectedCache);
-          }
-          continue;
-        }
-        renderCacheStore.delete(oldestFile);
+        if (!evictOldestRenderCache(protectedFile)) break;
+      }
+
+      while (getTotalRenderCacheBytes() > MAX_RENDER_CACHE_BYTES && renderCacheStore.size > 1) {
+        if (!evictOldestRenderCache(protectedFile)) break;
       }
     }
 
@@ -1234,10 +1401,21 @@
       if (!cache) return file.arrayBuffer();
       if (selectedFile === file && rawBuffer) {
         cache.bufferPromise = Promise.resolve(rawBuffer);
+        cache.bytes.buffer = rawBuffer.byteLength || 0;
         return rawBuffer;
       }
       if (!cache.bufferPromise) {
-        cache.bufferPromise = file.arrayBuffer();
+        cache.bufferPromise = file.arrayBuffer()
+          .then(buffer => {
+            cache.bytes.buffer = buffer.byteLength || 0;
+            trimRenderCache(selectedFile);
+            return buffer;
+          })
+          .catch(err => {
+            cache.bufferPromise = null;
+            cache.bytes.buffer = 0;
+            throw err;
+          });
       }
       return cache.bufferPromise;
     }
@@ -1249,6 +1427,7 @@
         return;
       }
       cache.bufferPromise = Promise.resolve(buffer);
+      cache.bytes.buffer = buffer.byteLength || 0;
     }
 
     async function getCachedRawPreviewInfo(file) {
@@ -1262,11 +1441,17 @@
           try {
             const info = getRawPreviewInfo(raw, buffer);
             info.rawView = new Uint16Array(info.rawView);
+            cache.bytes.rawInfo = info.rawView.byteLength || 0;
+            trimRenderCache(selectedFile);
             return info;
           } finally {
             if (typeof raw.delete === 'function') raw.delete();
           }
-        })();
+        })().catch(err => {
+          cache.rawInfoPromise = null;
+          cache.bytes.rawInfo = 0;
+          throw err;
+        });
       }
       return cache.rawInfoPromise;
     }
@@ -1290,15 +1475,26 @@
               noAutoBright: true,
             });
             const image = raw.imageData();
-            return {
-              rgb: processedImageToRGB8(image),
+            const rgb = processedImageToRGB8(image);
+            if (!rgb) {
+              throw new Error('Failed to convert processed LibRaw image to RGB data');
+            }
+            const processed = {
+              rgb,
               width: image.width,
               height: image.height,
             };
+            cache.bytes[resolution === 'full' ? 'processedFull' : 'processedLow'] = processed.rgb?.byteLength || 0;
+            trimRenderCache(selectedFile);
+            return processed;
           } finally {
             if (typeof raw.delete === 'function') raw.delete();
           }
-        })();
+        })().catch(err => {
+          cache[cacheKey] = null;
+          cache.bytes[resolution === 'full' ? 'processedFull' : 'processedLow'] = 0;
+          throw err;
+        });
       }
       return cache[cacheKey];
     }
@@ -1310,7 +1506,10 @@
         cache.exposureTargetsPromise = (async () => {
           const processed = await getCachedProcessedRGB(file, 'low');
           return colorChannelExposureTargetsFromRGB8(processed?.rgb);
-        })();
+        })().catch(err => {
+          cache.exposureTargetsPromise = null;
+          throw err;
+        });
       }
       return cache.exposureTargetsPromise;
     }
@@ -1392,72 +1591,6 @@
       ctx.putImageData(imgData, rect.x, rect.y);
     }
 
-    function drawProcessedImageFull(canvas, image) {
-      canvas.width = image.width;
-      canvas.height = image.height;
-      const ctx = canvas.getContext('2d');
-      const imgData = ctx.createImageData(image.width, image.height);
-      const totalPixels = image.width * image.height;
-      for (let i = 0; i < totalPixels; i++) {
-        const dst = i * 4;
-        imgData.data[dst + 0] = readProcessedPixel8(image, i, 0);
-        imgData.data[dst + 1] = readProcessedPixel8(image, i, 1);
-        imgData.data[dst + 2] = readProcessedPixel8(image, i, 2);
-        imgData.data[dst + 3] = 255;
-      }
-      ctx.putImageData(imgData, 0, 0);
-    }
-
-    function drawProcessedGrayFit(canvas, image, targetW, targetH) {
-      canvas.width = targetW;
-      canvas.height = targetH;
-      const ctx = canvas.getContext('2d');
-      ctx.fillStyle = '#05070d';
-      ctx.fillRect(0, 0, targetW, targetH);
-
-      const rect = computeFitRect(image.width, image.height, targetW, targetH);
-      const imgData = ctx.createImageData(rect.width, rect.height);
-      for (let y = 0; y < rect.height; y++) {
-        const srcY = Math.min(image.height - 1, Math.floor((y / rect.height) * image.height));
-        for (let x = 0; x < rect.width; x++) {
-          const srcX = Math.min(image.width - 1, Math.floor((x / rect.width) * image.width));
-          const srcIdx = srcY * image.width + srcX;
-          const gray = Math.round(
-            readProcessedPixel8(image, srcIdx, 0) * 0.299 +
-            readProcessedPixel8(image, srcIdx, 1) * 0.587 +
-            readProcessedPixel8(image, srcIdx, 2) * 0.114
-          );
-          const dst = (y * rect.width + x) * 4;
-          imgData.data[dst + 0] = gray;
-          imgData.data[dst + 1] = gray;
-          imgData.data[dst + 2] = gray;
-          imgData.data[dst + 3] = 255;
-        }
-      }
-      ctx.putImageData(imgData, rect.x, rect.y);
-    }
-
-    function drawProcessedGrayFull(canvas, image) {
-      canvas.width = image.width;
-      canvas.height = image.height;
-      const ctx = canvas.getContext('2d');
-      const imgData = ctx.createImageData(image.width, image.height);
-      const totalPixels = image.width * image.height;
-      for (let i = 0; i < totalPixels; i++) {
-        const gray = Math.round(
-          readProcessedPixel8(image, i, 0) * 0.299 +
-          readProcessedPixel8(image, i, 1) * 0.587 +
-          readProcessedPixel8(image, i, 2) * 0.114
-        );
-        const dst = i * 4;
-        imgData.data[dst + 0] = gray;
-        imgData.data[dst + 1] = gray;
-        imgData.data[dst + 2] = gray;
-        imgData.data[dst + 3] = 255;
-      }
-      ctx.putImageData(imgData, 0, 0);
-    }
-
     function exposureScale8(value, scale) {
       if (!Number.isFinite(scale) || scale === 1) return value;
       return Math.max(0, Math.min(255, Math.round(value * scale)));
@@ -1515,7 +1648,20 @@
       ctx.putImageData(imgData, rect.x, rect.y);
     }
 
-    function drawRGB8Full(canvas, rgb, width, height, exposureScale = 1) {
+    async function drawRGB8Full(canvas, rgb, width, height, exposureScale = 1, requestId = mainPreviewRequestId) {
+      if (requestId !== mainPreviewRequestId) return false;
+      const bitmap = await renderImageBitmapInWorker('rgb8Full', { rgb, width, height, exposureScale });
+      if (bitmap) {
+        try {
+          if (requestId !== mainPreviewRequestId) return false;
+          drawBitmapFull(canvas, bitmap);
+        } finally {
+          bitmap.close?.();
+        }
+        return true;
+      }
+
+      if (requestId !== mainPreviewRequestId) return false;
       canvas.width = width;
       canvas.height = height;
       const ctx = canvas.getContext('2d');
@@ -1530,9 +1676,23 @@
         imgData.data[dst + 3] = 255;
       }
       ctx.putImageData(imgData, 0, 0);
+      return true;
     }
 
-    function drawGrayFromRGB8Full(canvas, rgb, width, height, exposureScale = 1) {
+    async function drawGrayFromRGB8Full(canvas, rgb, width, height, exposureScale = 1, requestId = mainPreviewRequestId) {
+      if (requestId !== mainPreviewRequestId) return false;
+      const bitmap = await renderImageBitmapInWorker('grayFromRGB8Full', { rgb, width, height, exposureScale });
+      if (bitmap) {
+        try {
+          if (requestId !== mainPreviewRequestId) return false;
+          drawBitmapFull(canvas, bitmap);
+        } finally {
+          bitmap.close?.();
+        }
+        return true;
+      }
+
+      if (requestId !== mainPreviewRequestId) return false;
       canvas.width = width;
       canvas.height = height;
       const ctx = canvas.getContext('2d');
@@ -1549,6 +1709,7 @@
         imgData.data[dst + 3] = 255;
       }
       ctx.putImageData(imgData, 0, 0);
+      return true;
     }
 
     function drawBitmapFit(canvas, bitmap, targetW, targetH) {
@@ -1566,6 +1727,60 @@
       canvas.height = bitmap.height;
       const ctx = canvas.getContext('2d');
       ctx.drawImage(bitmap, 0, 0);
+    }
+
+    function rejectPendingRenderRequests(error) {
+      for (const { reject } of renderWorkerRequests.values()) {
+        reject(error);
+      }
+      renderWorkerRequests.clear();
+    }
+
+    function getRenderWorker() {
+      if (renderWorkerFailed) return null;
+      if (typeof Worker === 'undefined' || typeof OffscreenCanvas === 'undefined') return null;
+      if (renderWorker) return renderWorker;
+
+      renderWorker = new Worker(new URL('./lib/renderWorker.js?rev=1', import.meta.url), { type: 'module' });
+      renderWorker.onmessage = ({ data }) => {
+        const request = renderWorkerRequests.get(data?.id);
+        if (!request) return;
+        renderWorkerRequests.delete(data.id);
+        if (data.error) {
+          request.reject(new Error(data.error));
+        } else {
+          request.resolve(data.bitmap);
+        }
+      };
+      renderWorker.onerror = (event) => {
+        renderWorkerFailed = true;
+        renderWorker?.terminate();
+        renderWorker = null;
+        rejectPendingRenderRequests(new Error(event.message || 'Render worker failed'));
+      };
+      return renderWorker;
+    }
+
+    function renderImageBitmapInWorker(task, payload) {
+      const worker = getRenderWorker();
+      if (!worker) return Promise.resolve(null);
+
+      const id = renderWorkerNextId++;
+      return new Promise((resolve) => {
+        renderWorkerRequests.set(id, {
+          resolve,
+          reject: () => resolve(null),
+        });
+        try {
+          worker.postMessage({ id, task, payload });
+        } catch {
+          renderWorkerRequests.delete(id);
+          renderWorkerFailed = true;
+          worker.terminate();
+          renderWorker = null;
+          resolve(null);
+        }
+      });
     }
 
     function getMainPreviewSize(srcW, srcH) {
@@ -1641,19 +1856,56 @@
       };
     }
 
+    function isAveragedGreenChannel(channel) {
+      return channel === 'G';
+    }
+
+    function getPhaseSourceSize(phase, visibleWidth, visibleHeight) {
+      return {
+        sourceW: phase.x < visibleWidth ? Math.floor((visibleWidth - 1 - phase.x) / 2) + 1 : 0,
+        sourceH: phase.y < visibleHeight ? Math.floor((visibleHeight - 1 - phase.y) / 2) + 1 : 0,
+      };
+    }
+
+    function getGreenAveragePhases(cfaPattern) {
+      const phases = BAYER_PHASES[cfaPattern];
+      if (!phases?.G1 || !phases?.G2) {
+        throw new Error(`Averaged green is not available for ${cfaPattern}.`);
+      }
+      return { G1: phases.G1, G2: phases.G2 };
+    }
+
     function getCFAChannelOrientedSize(info, channel) {
+      if (isAveragedGreenChannel(channel)) {
+        const greenPhases = getGreenAveragePhases(info.cfaPattern);
+        const g1Size = getPhaseSourceSize(greenPhases.G1, info.visibleWidth, info.visibleHeight);
+        const g2Size = getPhaseSourceSize(greenPhases.G2, info.visibleWidth, info.visibleHeight);
+        const sourceW = Math.min(g1Size.sourceW, g2Size.sourceW);
+        const sourceH = Math.min(g1Size.sourceH, g2Size.sourceH);
+        const oriented = getOrientedSize(sourceW, sourceH, info.orientation);
+        return { phase: null, greenPhases, sourceW, sourceH, oriented, averagedGreen: true };
+      }
+
       const phase = BAYER_PHASES[info.cfaPattern]?.[channel];
       if (!phase) {
         throw new Error(`Channel "${channel}" is not available for ${info.cfaPattern}.`);
       }
-      const sourceW = phase.x < info.visibleWidth ? Math.floor((info.visibleWidth - 1 - phase.x) / 2) + 1 : 0;
-      const sourceH = phase.y < info.visibleHeight ? Math.floor((info.visibleHeight - 1 - phase.y) / 2) + 1 : 0;
+      const { sourceW, sourceH } = getPhaseSourceSize(phase, info.visibleWidth, info.visibleHeight);
       const oriented = getOrientedSize(sourceW, sourceH, info.orientation);
-      return { phase, sourceW, sourceH, oriented };
+      return { phase, sourceW, sourceH, oriented, averagedGreen: false };
+    }
+
+    function readCFAChannelSample16(info, phase, sourceX, sourceY) {
+      const rawX = info.leftMargin + phase.x + sourceX * 2;
+      const rawY = info.topMargin + phase.y + sourceY * 2;
+      const value = rawX < info.rawWidth && rawY < info.rawHeight
+        ? info.rawView[rawY * info.rawWidth + rawX]
+        : 0;
+      return rawSampleTo16Bit(value, info.blackLevel, SUBTRACT_BLACK_LEVEL);
     }
 
     function sampleCFAChannelData(info, channel, width, height) {
-      const { phase, sourceW, sourceH, oriented } = getCFAChannelOrientedSize(info, channel);
+      const { phase, greenPhases, sourceW, sourceH, oriented, averagedGreen } = getCFAChannelOrientedSize(info, channel);
       const samples = new Uint16Array(width * height);
 
       for (let y = 0; y < height; y++) {
@@ -1661,12 +1913,13 @@
         for (let x = 0; x < width; x++) {
           const orientedX = Math.min(oriented.width - 1, Math.floor((x / width) * oriented.width));
           const source = mapOrientedToSource(orientedX, orientedY, sourceW, sourceH, info.orientation);
-          const rawX = info.leftMargin + phase.x + source.x * 2;
-          const rawY = info.topMargin + phase.y + source.y * 2;
-          const value = rawX < info.rawWidth && rawY < info.rawHeight
-            ? info.rawView[rawY * info.rawWidth + rawX]
-            : 0;
-          samples[y * width + x] = rawSampleTo16Bit(value, info.blackLevel, SUBTRACT_BLACK_LEVEL);
+          if (averagedGreen) {
+            const g1 = readCFAChannelSample16(info, greenPhases.G1, source.x, source.y);
+            const g2 = readCFAChannelSample16(info, greenPhases.G2, source.x, source.y);
+            samples[y * width + x] = Math.round((g1 + g2) / 2);
+          } else {
+            samples[y * width + x] = readCFAChannelSample16(info, phase, source.x, source.y);
+          }
         }
       }
 
@@ -1678,12 +1931,12 @@
       const size = getMainPreviewSize(oriented.width, oriented.height);
       const samples = sampleCFAChannelData(info, channel, size.width, size.height);
       const matched = matchMonoExposureToTargetChannel(samples.data, targetStats);
-      const displayData = scaleUint16(matched.data, getGlobalExposureScale());
-      drawPreview(canvas, displayData, size.width, size.height, false, 65535, 1);
-      return `${oriented.width} x ${oriented.height} ${channel} CFA low-res${matched.targetStats ? `, matched to ${getCFAColorChannelLabel(channel)}` : ''}`;
+      drawPreview(canvas, matched.data, size.width, size.height, false, 65535, 1, getGlobalExposureScale());
+      return `${oriented.width} x ${oriented.height} ${getPreviewModeLabel(channel)} low-res${matched.targetStats ? `, matched to ${getCFAColorChannelLabel(channel)}` : ''}`;
     }
 
-    function renderCFAChannelFull(canvas, info, channel, targetStats = null) {
+    async function renderCFAChannelFull(canvas, info, channel, targetStats = null, requestId = mainPreviewRequestId) {
+      if (requestId !== mainPreviewRequestId) return null;
       const extracted = extractCFAChannel(
         info.rawView,
         info.rawWidth,
@@ -1698,9 +1951,9 @@
       );
       const oriented = orientMonoImage(extracted.data, extracted.width, extracted.height, info.orientation);
       const matched = matchMonoExposureToTargetChannel(oriented.data, targetStats);
-      const displayData = scaleUint16(matched.data, getGlobalExposureScale());
-      drawPreview(canvas, displayData, oriented.width, oriented.height, false, 65535, 1);
-      return `${oriented.width} x ${oriented.height} ${channel} CFA full-res${matched.targetStats ? `, matched to ${getCFAColorChannelLabel(channel)}` : ''}`;
+      const drawn = await drawMono16Full(canvas, matched.data, oriented.width, oriented.height, 65535, 1, getGlobalExposureScale(), requestId);
+      if (!drawn) return null;
+      return `${oriented.width} x ${oriented.height} ${getPreviewModeLabel(channel)} full-res${matched.targetStats ? `, matched to ${getCFAColorChannelLabel(channel)}` : ''}`;
     }
 
     async function renderRawLowResolutionPreview(file, canvas, requestId, mode) {
@@ -1823,7 +2076,9 @@
         task.token.canceled = true;
         if (task.entry.thumbState === 'loading') {
           task.entry.thumbState = 'idle';
-          const row = fileList.querySelector(`.file-row[data-file-id="${task.entry.id}"]`);
+          const row = task.entry.row?.isConnected
+            ? task.entry.row
+            : fileList.querySelector(`.file-row[data-file-id="${task.entry.id}"]`);
           setThumbState(row, 'idle', 'Waiting');
         }
       }
@@ -1892,7 +2147,6 @@
         }
       } catch (err) {
         if (isThumbnailCancelError(err)) throw err;
-        console.debug('Embedded RAW thumbnail unavailable:', err);
       }
 
       const image = await raw.imageData();
@@ -1914,7 +2168,9 @@
     }
 
     async function renderThumbnail(entry, worker, token) {
-      const row = fileList.querySelector(`.file-row[data-file-id="${entry.id}"]`);
+      const row = entry.row?.isConnected
+        ? entry.row
+        : fileList.querySelector(`.file-row[data-file-id="${entry.id}"]`);
       const canvas = row?.querySelector('canvas');
       if (!row || !canvas || entry.thumbState === 'ready') return;
 
@@ -1946,44 +2202,53 @@
       }
     }
 
-    function getThumbnailEntriesInRange(extraMargin = 0) {
-      const rootRect = fileList.getBoundingClientRect();
-      return Array.from(fileList.querySelectorAll('.file-row'))
-        .map(row => {
-          const rect = row.getBoundingClientRect();
-          const entry = folderEntries.find(item => item.id === row.dataset.fileId);
-          return { entry, rect };
-        })
-        .filter(item =>
-          item.entry &&
-          item.rect.right >= rootRect.left - extraMargin &&
-          item.rect.left <= rootRect.right + extraMargin
-        )
-        .sort((a, b) => a.rect.left - b.rect.left)
-        .map(item => item.entry);
+    function getThumbnailViewportMetrics() {
+      const firstRow = fileList.querySelector('.file-row');
+      const style = getComputedStyle(fileList);
+      const paddingLeft = Number.parseFloat(style.paddingLeft) || 0;
+      const gap = Number.parseFloat(style.columnGap || style.gap) || DEFAULT_THUMBNAIL_ROW_GAP;
+      const rowWidth = firstRow?.offsetWidth || DEFAULT_THUMBNAIL_ROW_WIDTH;
+      return {
+        paddingLeft,
+        rowWidth,
+        stride: Math.max(1, rowWidth + gap),
+        scrollLeft: fileList.scrollLeft,
+        viewportWidth: fileList.clientWidth,
+      };
     }
 
-    function getThumbnailDistanceFromViewport(rect, rootRect) {
-      if (rect.right < rootRect.left) return rootRect.left - rect.right;
-      if (rect.left > rootRect.right) return rect.left - rootRect.right;
-      return 0;
+    function getThumbnailIndexRange(extraMargin = 0, metrics = getThumbnailViewportMetrics()) {
+      if (!folderEntries.length) return { start: 0, end: -1 };
+      const extraItems = Math.max(0, Math.ceil(extraMargin / metrics.stride));
+      const viewportStart = metrics.scrollLeft - metrics.paddingLeft;
+      const viewportEnd = viewportStart + metrics.viewportWidth;
+      const start = Math.max(0, Math.floor(viewportStart / metrics.stride) - extraItems);
+      const end = Math.min(
+        folderEntries.length - 1,
+        Math.ceil(viewportEnd / metrics.stride) + extraItems
+      );
+      return { start, end };
+    }
+
+    function getThumbnailEntriesInRange(extraMargin = 0) {
+      const range = getThumbnailIndexRange(extraMargin);
+      return range.end >= range.start
+        ? folderEntries.slice(range.start, range.end + 1)
+        : [];
     }
 
     function getThumbnailEntriesByViewportDistance() {
-      const rootRect = fileList.getBoundingClientRect();
-      return Array.from(fileList.querySelectorAll('.file-row'))
-        .map(row => {
-          const rect = row.getBoundingClientRect();
-          const entry = folderEntries.find(item => item.id === row.dataset.fileId);
-          return {
-            entry,
-            rect,
-            distance: getThumbnailDistanceFromViewport(rect, rootRect),
-          };
-        })
-        .filter(item => item.entry)
-        .sort((a, b) => (a.distance - b.distance) || (a.rect.left - b.rect.left))
-        .map(item => item.entry);
+      const range = getThumbnailIndexRange(0);
+      if (!folderEntries.length || range.end < range.start) return [];
+
+      const ordered = folderEntries.slice(range.start, range.end + 1);
+      let left = range.start - 1;
+      let right = range.end + 1;
+      while (left >= 0 || right < folderEntries.length) {
+        if (right < folderEntries.length) ordered.push(folderEntries[right++]);
+        if (left >= 0) ordered.push(folderEntries[left--]);
+      }
+      return ordered;
     }
 
     function mergeThumbnailOrder(...groups) {
@@ -2056,7 +2321,6 @@
       thumbnailWorkerRunning[index] = true;
       try {
         while (true) {
-          rebuildThumbnailQueueForViewport();
           const entry = getNextThumbnailEntry();
           if (!entry) break;
           const token = { canceled: false };
@@ -2087,8 +2351,6 @@
     }
 
     function observeFolderRows() {
-      thumbnailObserver?.disconnect();
-      thumbnailObserver = null;
       scheduleThumbnailAreaUpdate();
     }
 
@@ -2096,7 +2358,9 @@
       const row = document.createElement('div');
       row.className = 'file-row';
       row.dataset.fileId = entry.id;
+      row.dataset.fileIndex = entry.index;
       row.tabIndex = 0;
+      entry.row = row;
 
       const thumbWrap = document.createElement('div');
       thumbWrap.className = 'thumb-wrap';
@@ -2172,7 +2436,7 @@
 
     async function selectFolderEntryByOffset(offset) {
       if (!folderEntries.length) return;
-      const selectedIndex = folderEntries.findIndex(item => item.id === selectedEntryId);
+      const selectedIndex = folderEntryById.get(selectedEntryId)?.index ?? -1;
       const currentIndex = selectedIndex >= 0 ? selectedIndex : (offset > 0 ? -1 : folderEntries.length);
       const nextIndex = Math.max(0, Math.min(folderEntries.length - 1, currentIndex + offset));
       if (nextIndex === currentIndex && selectedEntryId) return;
@@ -2187,17 +2451,19 @@
             getCachedExposureTargets(file),
           ]);
           if (requestId !== mainPreviewRequestId) return null;
-          return renderCFAChannelFull(canvas, info, mode, getCFAExposureTarget(targets, mode));
+          return renderCFAChannelFull(canvas, info, mode, getCFAExposureTarget(targets, mode), requestId);
         }
 
         const processed = await getCachedProcessedRGB(file, 'full');
         if (requestId !== mainPreviewRequestId) return null;
         const exposureScale = getGlobalExposureScale();
         if (mode === 'BW') {
-          drawGrayFromRGB8Full(canvas, processed.rgb, processed.width, processed.height, exposureScale);
+          const drawn = await drawGrayFromRGB8Full(canvas, processed.rgb, processed.width, processed.height, exposureScale, requestId);
+          if (!drawn) return null;
           return `${processed.width} x ${processed.height} B&W full-res`;
         }
-        drawRGB8Full(canvas, processed.rgb, processed.width, processed.height, exposureScale);
+        const drawn = await drawRGB8Full(canvas, processed.rgb, processed.width, processed.height, exposureScale, requestId);
+        if (!drawn) return null;
         return `${processed.width} x ${processed.height} color full-res`;
       }
 
@@ -2302,6 +2568,21 @@
       throw new Error('Preview unsupported');
     }
 
+    async function prewarmRenderDataForModes(file, modes, resolution) {
+      if (!file || !isRawFile(file)) return;
+      const wantsCfa = modes.some(mode => isCfaPreviewMode(mode));
+      const wantsProcessed = modes.some(mode => mode === 'Color' || mode === 'BW');
+      const tasks = [];
+      if (wantsProcessed) tasks.push(getCachedProcessedRGB(file, resolution));
+      if (wantsCfa) {
+        tasks.push(getCachedRawPreviewInfo(file));
+        tasks.push(getCachedExposureTargets(file));
+      }
+      if (tasks.length) {
+        await Promise.allSettled(tasks);
+      }
+    }
+
     async function showComparePreview(file = selectedFile, resolution = mainPreviewResolution === 'full' ? 'full' : 'low') {
       if (!file) return false;
 
@@ -2325,6 +2606,9 @@
       });
 
       try {
+        await prewarmRenderDataForModes(file, modes, resolution);
+        if (requestId !== mainPreviewRequestId) return false;
+
         for (const item of panes) {
           if (requestId !== mainPreviewRequestId) return false;
           try {
@@ -2377,7 +2661,7 @@
     }
 
     function getAdjacentEntriesForPrefetch() {
-      const selectedIndex = folderEntries.findIndex(item => item.id === selectedEntryId);
+      const selectedIndex = folderEntryById.get(selectedEntryId)?.index ?? -1;
       if (selectedIndex < 0) return [];
       return [selectedIndex + 1, selectedIndex - 1]
         .filter(index => index >= 0 && index < folderEntries.length)
@@ -2429,10 +2713,13 @@
         .sort((a, b) => getRelativePath(a).localeCompare(getRelativePath(b), undefined, { numeric: true }))
         .map((file, index) => ({
           id: `file-${index}`,
+          index,
           file,
           path: getRelativePath(file),
           thumbState: 'idle',
+          row: null,
         }));
+      folderEntryById = new Map(folderEntries.map(entry => [entry.id, entry]));
 
       selectedEntryId = null;
       folderSummary.textContent = folderEntries.length
@@ -2645,6 +2932,35 @@
         throw new Error(`Unsupported CFA pattern (${cfaPattern}).`);
       }
 
+      if (isAveragedGreenChannel(channel)) {
+        const greenPhases = getGreenAveragePhases(cfaPattern);
+        const g1Size = getPhaseSourceSize(greenPhases.G1, visibleWidth, visibleHeight);
+        const g2Size = getPhaseSourceSize(greenPhases.G2, visibleWidth, visibleHeight);
+        const outW = Math.min(g1Size.sourceW, g2Size.sourceW);
+        const outH = Math.min(g1Size.sourceH, g2Size.sourceH);
+        const output = new Uint16Array(outW * outH);
+        let sampleIdx = 0;
+
+        const sample = (phase, x, y) => {
+          const rawY = topMargin + phase.y + y * 2;
+          const rawX = leftMargin + phase.x + x * 2;
+          const value = rawY < rawHeight && rawX < rawWidth
+            ? rawView[rawY * rawWidth + rawX]
+            : 0;
+          return rawSampleTo16Bit(value, blackLevel, SUBTRACT_BLACK_LEVEL);
+        };
+
+        for (let y = 0; y < outH; y++) {
+          for (let x = 0; x < outW; x++) {
+            const g1 = sample(greenPhases.G1, x, y);
+            const g2 = sample(greenPhases.G2, x, y);
+            output[sampleIdx++] = Math.round((g1 + g2) / 2);
+          }
+        }
+
+        return { data: output, width: outW, height: outH, count: sampleIdx };
+      }
+
       const phase = BAYER_PHASES[cfaPattern][channel];
       if (!phase) {
         throw new Error(`Channel "${channel}" not found in pattern "${cfaPattern}"`);
@@ -2789,7 +3105,7 @@
       const red = exposureStatsFromRGB8Channel(rgb, 0);
       const green = exposureStatsFromRGB8Channel(rgb, 1);
       const blue = exposureStatsFromRGB8Channel(rgb, 2);
-      return { R: red, G1: green, B: blue };
+      return { R: red, G: green, G1: green, B: blue };
     }
 
     function getCFAColorChannelLabel(channel) {
@@ -2799,7 +3115,7 @@
     }
 
     function getCFAExposureTarget(targets, channel) {
-      return targets?.[channel] || null;
+      return targets?.[channel] || (channel?.startsWith?.('G') ? targets?.G || targets?.G1 : null) || null;
     }
 
     function matchMonoExposureToTargetChannel(data, targetStats) {
@@ -2855,36 +3171,43 @@
       return output;
     }
 
-    async function getColorChannelExposureTargetsForBuffer(buffer) {
-      const DirectLibRaw = await getDirectLibRawModule();
-      const raw = new DirectLibRaw.LibRaw();
-      try {
-        raw.open(buffer, {
-          outputColor: 1,
-          outputBps: 8,
-          halfSize: 1,
-          noInterpolation: false,
-          useCameraWb: 1,
-          noAutoBright: true,
-        });
-        const image = raw.imageData();
-        const rgb = processedImageToRGB8(image);
-        return colorChannelExposureTargetsFromRGB8(rgb);
-      } finally {
-        if (typeof raw.delete === 'function') raw.delete();
+    function getToneMap16LUT(maxVal, gamma = 2.2, exposureScale = 1) {
+      const normalizedMax = Math.max(1, Math.round(maxVal || 1));
+      const normalizedGamma = Number.isFinite(gamma) && gamma > 0 ? gamma : 2.2;
+      const normalizedExposure = Number.isFinite(exposureScale) && exposureScale > 0 ? exposureScale : 1;
+      const key = `${normalizedMax}:${normalizedGamma}:${normalizedExposure}`;
+      const cached = toneMap16Cache.get(key);
+      if (cached) {
+        toneMap16Cache.delete(key);
+        toneMap16Cache.set(key, cached);
+        return cached;
       }
+
+      const lut = new Uint8ClampedArray(65536);
+      if (normalizedGamma === 1) {
+        for (let i = 0; i < lut.length; i++) {
+          lut[i] = Math.min(1, Math.max(0, (i * normalizedExposure) / normalizedMax)) * 255;
+        }
+      } else {
+        const invGamma = 1 / normalizedGamma;
+        for (let i = 0; i < lut.length; i++) {
+          const normalized = Math.min(1, Math.max(0, (i * normalizedExposure) / normalizedMax));
+          lut[i] = Math.pow(normalized, invGamma) * 255;
+        }
+      }
+
+      toneMap16Cache.set(key, lut);
+      while (toneMap16Cache.size > MAX_TONE_MAP_CACHE_ENTRIES) {
+        toneMap16Cache.delete(toneMap16Cache.keys().next().value);
+      }
+      return lut;
     }
 
-    function drawPreview(canvas, data, w, h, isRGB, maxOverride = null, gamma = 2.2) {
+    function drawPreview(canvas, data, w, h, isRGB, maxOverride = null, gamma = 2.2, exposureScale = 1) {
       canvas.width = w;
       canvas.height = h;
       const ctx = canvas.getContext('2d');
       const imgData = ctx.createImageData(w, h);
-
-      const toneMap16 = (v, maxVal) => {
-        const normalized = Math.min(1, Math.max(0, v / maxVal));
-        return Math.pow(normalized, 1 / gamma) * 255;
-      };
 
       if (isRGB) {
         let maxVal = maxOverride;
@@ -2895,11 +3218,12 @@
           }
           maxVal = maxVal || 1;
         }
+        const toneMap = getToneMap16LUT(maxVal, gamma, exposureScale);
         for (let i = 0; i < w * h; i++) {
           const p = i * 4;
-          imgData.data[p + 0] = toneMap16(data[i * 3 + 0], maxVal);
-          imgData.data[p + 1] = toneMap16(data[i * 3 + 1], maxVal);
-          imgData.data[p + 2] = toneMap16(data[i * 3 + 2], maxVal);
+          imgData.data[p + 0] = toneMap[data[i * 3 + 0]];
+          imgData.data[p + 1] = toneMap[data[i * 3 + 1]];
+          imgData.data[p + 2] = toneMap[data[i * 3 + 2]];
           imgData.data[p + 3] = 255;
         }
       } else {
@@ -2911,8 +3235,9 @@
           }
           maxVal = maxVal || 1;
         }
+        const toneMap = getToneMap16LUT(maxVal, gamma, exposureScale);
         for (let i = 0; i < w * h; i++) {
-          const s = toneMap16(data[i], maxVal);
+          const s = toneMap[data[i]];
           const p = i * 4;
           imgData.data[p] = s;
           imgData.data[p + 1] = s;
@@ -2924,40 +3249,29 @@
       ctx.putImageData(imgData, 0, 0);
     }
 
-    function drawPreviewRGB8(canvas, data, w, h) {
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      const imgData = ctx.createImageData(w, h);
-
-      for (let i = 0; i < w * h; i++) {
-        const p = i * 4;
-        const s = i * 3;
-        imgData.data[p + 0] = data[s + 0];
-        imgData.data[p + 1] = data[s + 1];
-        imgData.data[p + 2] = data[s + 2];
-        imgData.data[p + 3] = 255;
+    async function drawMono16Full(canvas, data, width, height, maxVal = 65535, gamma = 1, exposureScale = 1, requestId = mainPreviewRequestId) {
+      if (requestId !== mainPreviewRequestId) return false;
+      const bitmap = await renderImageBitmapInWorker('mono16Full', {
+        data,
+        width,
+        height,
+        maxVal,
+        gamma,
+        exposureScale,
+      });
+      if (bitmap) {
+        try {
+          if (requestId !== mainPreviewRequestId) return false;
+          drawBitmapFull(canvas, bitmap);
+        } finally {
+          bitmap.close?.();
+        }
+        return true;
       }
 
-      ctx.putImageData(imgData, 0, 0);
-    }
-
-    function drawPreviewGray8(canvas, data, w, h) {
-      canvas.width = w;
-      canvas.height = h;
-      const ctx = canvas.getContext('2d');
-      const imgData = ctx.createImageData(w, h);
-
-      for (let i = 0; i < w * h; i++) {
-        const p = i * 4;
-        const v = data[i];
-        imgData.data[p + 0] = v;
-        imgData.data[p + 1] = v;
-        imgData.data[p + 2] = v;
-        imgData.data[p + 3] = 255;
-      }
-
-      ctx.putImageData(imgData, 0, 0);
+      if (requestId !== mainPreviewRequestId) return false;
+      drawPreview(canvas, data, width, height, false, maxVal, gamma, exposureScale);
+      return true;
     }
 
     function getExportData(result) {
@@ -3202,7 +3516,7 @@
     }
 
     async function runRawProcessing(mode = getCurrentExportMode()) {
-      if (!libraw || !rawBuffer || !selectedFile) {
+      if (!rawBuffer || !selectedFile) {
         setStatus('Please select a RAW file first.', 'error');
         return false;
       }
@@ -3218,26 +3532,28 @@
       downloadComparePng.disabled = true;
       downloadCompareWebp.disabled = true;
 
+      let rawLibraw = null;
+      let colorLibraw = null;
+
       try {
         // Use a fresh LibRaw instance per run so previous unpack/dcraw calls
         // don't poison rawImageData() on subsequent opens.
-        const libraw = new LibRaw();
-        window.__runtimeLibraw = libraw;
+        rawLibraw = new LibRaw();
         // Open and unpack
-        await libraw.open(rawBuffer, {
+        await rawLibraw.open(rawBuffer, {
           noInterpolation: true,
           outputColor: 0,
           outputBps: 16
         });
 
         // Get raw Bayer data.
-        const rawImg = await libraw.rawImageData();
+        const rawImg = await rawLibraw.rawImageData();
         if (!rawImg || !rawImg.length) {
           throw new Error('Failed to get raw image data');
         }
         const rawView = new Uint16Array(rawImg.buffer, rawImg.byteOffset, rawImg.length / 2);
 
-        const meta = await libraw.metadata(true);
+        const meta = await rawLibraw.metadata(true);
         meta.orientation = parseTiffOrientation(rawBuffer);
         rawMetadata = meta;
         showMetadata(meta);
@@ -3255,7 +3571,7 @@
         const whiteLevel = meta.color_data?.maximum || 0;
 
         try {
-          cfaPatternName = normalizeCFAPattern(await libraw.cfaPattern());
+          cfaPatternName = normalizeCFAPattern(await rawLibraw.cfaPattern());
         } catch {
           cfaPatternName = null;
         }
@@ -3277,8 +3593,7 @@
         // Use LibRaw's processed image output for Color/B&W so color handling
         // stays on the same path as dcraw_make_mem_image().
         const DirectLibRaw = await getDirectLibRawModule();
-        const colorLibraw = new DirectLibRaw.LibRaw();
-        window.__runtimeColorLibraw = colorLibraw;
+        colorLibraw = new DirectLibRaw.LibRaw();
         colorLibraw.open(rawBuffer, {
           outputColor: 1,
           outputBps: 8,
@@ -3308,6 +3623,10 @@
         console.error(err);
         return false;
       } finally {
+        rawLibraw?.terminate?.();
+        if (colorLibraw && typeof colorLibraw.delete === 'function') {
+          colorLibraw.delete();
+        }
         updateGlobalExportButtons();
       }
     }
@@ -3370,13 +3689,14 @@
         return result;
 
       } else {
-        // CFA channels: R, G, B
+        // CFA channels: R, averaged G, B
         const orientation = meta.orientation || 1;
         const extracted = extractCFAChannel(rawView, rawWidth, rawHeight, topMargin, leftMargin, sensorVisibleWidth, sensorVisibleHeight, cfaPattern, ch.id, blackLevel);
         const oriented = orientMonoImage(extracted.data, extracted.width, extracted.height, orientation);
         const exposureMatched = matchMonoExposureToTargetChannel(oriented.data, getCFAExposureTarget(colorChannelTargets, ch.id));
         const chResult = { data: exposureMatched.data, width: oriented.width, height: oriented.height };
         const processing = ['open', 'unpack', 'cfa_extract', 'black_subtract'];
+        if (isAveragedGreenChannel(ch.id)) processing.push('g1_g2_average');
         if (orientation !== 1) processing.push('orient');
         if (exposureMatched.targetStats) processing.push('color_channel_exposure_match');
 
@@ -3444,7 +3764,7 @@
     }
 
     function getExportModeSuffix(mode) {
-      return mode === 'G1' ? 'G' : mode;
+      return mode;
     }
 
     function getExportFileStem(mode = getCurrentExportMode(), extra = '') {
@@ -3506,13 +3826,29 @@
       downloadCompareWebp.disabled = busy;
     }
 
-    async function renderExportModeCanvas(mode, requestId) {
+    function createExportRenderContext(requestId) {
+      return {
+        requestId,
+        canvases: new Map(),
+      };
+    }
+
+    async function renderExportModeCanvas(mode, contextOrRequestId) {
+      const context = typeof contextOrRequestId === 'object'
+        ? contextOrRequestId
+        : null;
+      const requestId = context?.requestId ?? contextOrRequestId;
+      const cached = context?.canvases.get(mode);
+      if (cached) return cached;
+
       const canvas = document.createElement('canvas');
       const details = await renderFullResolutionMode(selectedFile, canvas, requestId, mode);
       if (!details || requestId !== mainPreviewRequestId) {
         throw new Error(`${getPreviewModeLabel(mode)} render was interrupted.`);
       }
-      return { canvas, details };
+      const rendered = { canvas, details };
+      context?.canvases.set(mode, rendered);
+      return rendered;
     }
 
     function getSelectedTiffExportModes() {
@@ -3531,11 +3867,12 @@
       }
 
       const requestId = ++mainPreviewRequestId;
+      const exportContext = createExportRenderContext(requestId);
       setExportBusy(true);
       try {
         for (const mode of modes) {
           setStatus(`Exporting ${getPreviewModeLabel(mode)} PNG...`, 'info');
-          const { canvas } = await renderExportModeCanvas(mode, requestId);
+          const { canvas } = await renderExportModeCanvas(mode, exportContext);
           const blob = await canvasToPngBlob(canvas);
           downloadBlob(blob, `${getExportFileStem(mode, '_preview')}.png`);
         }
@@ -3560,11 +3897,12 @@
       }
 
       const requestId = ++mainPreviewRequestId;
+      const exportContext = createExportRenderContext(requestId);
       setExportBusy(true);
       try {
         for (const mode of modes) {
           setStatus(`Exporting ${getPreviewModeLabel(mode)} WebP...`, 'info');
-          const { canvas } = await renderExportModeCanvas(mode, requestId);
+          const { canvas } = await renderExportModeCanvas(mode, exportContext);
           const blob = await canvasToWebpBlob(canvas);
           downloadBlob(blob, `${getExportFileStem(mode, '_preview')}.webp`);
         }
@@ -3622,6 +3960,7 @@
       }
 
       const requestId = ++mainPreviewRequestId;
+      const exportContext = createExportRenderContext(requestId);
       const columns = modes.length;
       const paneW = 900;
       const paneH = 900;
@@ -3651,7 +3990,7 @@
           ctx.fillStyle = '#e7eaee';
           ctx.fillText(getPreviewModeLabel(mode), x + 14, y + labelH / 2);
 
-          const { canvas: source } = await renderExportModeCanvas(mode, requestId);
+          const { canvas: source } = await renderExportModeCanvas(mode, exportContext);
           const rect = computeFitRect(source.width, source.height, paneW, paneH);
           ctx.drawImage(source, x + rect.x, y + labelH + rect.y, rect.width, rect.height);
         }
@@ -3710,6 +4049,10 @@
       openMenu.hidden = !openMenu.hidden;
     });
 
+    mobileOptionsToggle.addEventListener('click', () => {
+      setMobileOptionsOpen(!optionsPanel.classList.contains('is-mobile-open'));
+    });
+
     openMenu.addEventListener('click', (event) => {
       event.stopPropagation();
     });
@@ -3733,6 +4076,10 @@
 
     document.addEventListener('keydown', async (event) => {
       if (event.defaultPrevented) return;
+      if (event.key === 'Escape' && optionsPanel.classList.contains('is-mobile-open')) {
+        setMobileOptionsOpen(false);
+        return;
+      }
       const isPlainArrow = !event.altKey && !event.ctrlKey && !event.metaKey;
       if (isPlainArrow && event.key === 'ArrowLeft' && folderEntries.length) {
         event.preventDefault();
@@ -3828,6 +4175,7 @@
       if (!file) return;
 
       try {
+        closeMobileOptions();
         selectedEntryId = null;
         clearRenderCache();
         prefetchGeneration++;
@@ -3842,15 +4190,16 @@
     });
 
     folderInput.addEventListener('change', (e) => {
+      closeMobileOptions();
       handleFolderFiles(e.target.files);
     });
 
     clearFolder.addEventListener('click', () => {
-      thumbnailObserver?.disconnect();
       cancelAllThumbnailWork();
       clearRenderCache();
       prefetchGeneration++;
       folderEntries = [];
+      folderEntryById = new Map();
       selectedEntryId = null;
       selectedFile = null;
       folderInput.value = '';
@@ -3864,7 +4213,7 @@
     });
 
     showFullResolution.addEventListener('click', async () => {
-      const entry = folderEntries.find(item => item.id === selectedEntryId);
+      const entry = folderEntryById.get(selectedEntryId);
       const file = entry?.file || selectedFile;
       if (!file) return;
       await showFullResolutionPreview(file);

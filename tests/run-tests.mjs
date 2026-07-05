@@ -52,6 +52,7 @@ const raw4 = new Uint16Array([
 ]);
 
 assert.deepEqual(Array.from(extract(raw4, 'RGGB', 'R').data), [1, 3, 9, 11]);
+assert.deepEqual(Array.from(extract(raw4, 'RGGB', 'G').data), [4, 6, 12, 14]);
 assert.deepEqual(Array.from(extract(raw4, 'RGGB', 'G1').data), [2, 4, 10, 12]);
 assert.deepEqual(Array.from(extract(raw4, 'RGGB', 'G2').data), [5, 7, 13, 15]);
 assert.deepEqual(Array.from(extract(raw4, 'RGGB', 'B').data), [6, 8, 14, 16]);
@@ -80,6 +81,11 @@ const oddB = extract(raw3, 'RGGB', 'B', 3, 3);
 assert.equal(oddB.width, 1);
 assert.equal(oddB.height, 1);
 assert.deepEqual(Array.from(oddB.data), [5]);
+
+const oddG = extract(raw3, 'RGGB', 'G', 3, 3);
+assert.equal(oddG.width, 1);
+assert.equal(oddG.height, 1);
+assert.deepEqual(Array.from(oddG.data), [3]);
 
 const sparse = CFAExtract.extractSparse(raw4, {
   rawWidth: 4,

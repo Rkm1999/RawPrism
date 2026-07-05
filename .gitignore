@@ -25,6 +25,11 @@ __pycache__/
 *_preview.webp
 *_compare.png
 *_compare.webp
+*_Color.tiff
+*_R.tiff
+*_G.tiff
+*_B.tiff
+*_BW.tiff
 
 # Local build artifacts
 extract_cfa
